@@ -32,7 +32,13 @@ export interface NoticeItem {
   priority: 'urgent' | 'info';
   button_label?: string | null;
   button_url?: string | null;
+  popup_min_width?: number;
+  popup_min_height?: number;
+  popup_border_radius?: number;
+  popup_overlay?: boolean;
+  popup_dont_show_again?: boolean;
   created_at: string; // ISO 8601
+  updated_at?: string; // ISO 8601, changes when the notice is edited
 }
 
 export interface AgentWithdrawalSettings {

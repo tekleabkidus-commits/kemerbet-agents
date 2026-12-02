@@ -2,9 +2,10 @@
 
 **Last updated:** 2026-12-02
 
-## Notice board (2026-12-02)
+## Notice popup (2026-12-02)
 
-Agent secret page notice board now sits directly under the top bar (above Your status) and matches the approved mockup: gold count badge, glowing hero card, compact cards, and a Show all expander when more than two notices are visible. Notices can carry an optional http(s) button (`button_label`, `button_url`); the admin create/edit modal edits both, and the public player payload plus embed render the same button. No read tracking.
+The agent secret page opens a gold popup when a notice is new or edited. Dismissal is stored in localStorage (notice id plus `updated_at`). A per-notice "Don't show again" checkbox hides that notice permanently. The top bar megaphone reopens the popup. Bodies may be sanitized HTML. Each notice stores popup width, height, corner radius, overlay, and whether the checkbox is offered.
+
 **Current phase:** Phase H — Admin Polish & Security (in progress)
 **Build progress:** Phase A–G functionally complete. Phase H near-complete — H1, H2, H3, EV1-3, Wave 2 shipped.
 

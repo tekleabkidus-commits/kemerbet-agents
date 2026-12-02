@@ -7,7 +7,9 @@ use App\Models\NotificationLog;
 use App\Models\PushSubscription;
 use App\Services\NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Minishlink\WebPush\MessageSentReport;
 use Minishlink\WebPush\WebPush;
 use Psr\Http\Message\RequestInterface;
@@ -72,7 +74,7 @@ test('create validation rejects missing body, long body, and bad priority', func
         ->assertJsonValidationErrors(['body']);
 
     $this->actingAs($this->admin)
-        ->postJson('/api/admin/notices', noticeAttributes(['body' => str_repeat('a', 1001)]))
+        ->postJson('/api/admin/notices', noticeAttributes(['body' => str_repeat('a', 5001)]))
         ->assertStatus(422)
         ->assertJsonValidationErrors(['body']);
 
@@ -197,6 +199,55 @@ test('updating a notice can set and clear its button without dropping it on othe
 
     expect($notice->fresh()->button_label)->toBeNull()
         ->and($notice->fresh()->button_url)->toBeNull();
+});
+
+test('same-origin admin requests on 127.0.0.1 are stateful', function () {
+    $request = Request::create('http://127.0.0.1:8001/api/admin/notices', 'GET');
+    $request->headers->set('Referer', 'http://127.0.0.1:8001/admin/notices');
+
+    expect(EnsureFrontendRequestsAreStateful::fromFrontend($request))->toBeTrue();
+
+    $foreign = Request::create('http://127.0.0.1:8001/api/admin/notices', 'GET');
+    $foreign->headers->set('Origin', 'https://evil.example');
+
+    expect(EnsureFrontendRequestsAreStateful::fromFrontend($foreign))->toBeFalse();
+});
+
+test('notice body is sanitized and popup settings are stored', function () {
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'body' => '<p>Hello <strong>team</strong></p><script>alert(1)</script>',
+            'popup_min_width' => 420,
+            'popup_min_height' => 520,
+            'popup_border_radius' => 12,
+            'popup_overlay' => false,
+            'popup_dont_show_again' => true,
+        ]))
+        ->assertStatus(201)
+        ->assertJsonPath('data.popup_min_width', 420)
+        ->assertJsonPath('data.popup_min_height', 520)
+        ->assertJsonPath('data.popup_border_radius', 12)
+        ->assertJsonPath('data.popup_overlay', false)
+        ->assertJsonPath('data.popup_dont_show_again', true);
+
+    $body = Notice::query()->latest('id')->value('body');
+    expect($body)->toContain('<strong>team</strong>')
+        ->and($body)->not->toContain('script');
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'body' => '<script>alert(1)</script>',
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['body']);
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'popup_min_width' => 10,
+            'popup_border_radius' => 80,
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['popup_min_width', 'popup_border_radius']);
 });
 
 // 4. Validation: ends_at must be after starts_at when both present

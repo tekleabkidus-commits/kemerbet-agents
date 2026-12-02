@@ -5,6 +5,8 @@ interface Props {
   isLive: boolean;
   showBellAlert?: boolean;
   onBellClick?: () => void;
+  noticeCount?: number;
+  onNoticesClick?: () => void;
 }
 
 function pad(n: number): string {
@@ -24,7 +26,14 @@ function addisTime(): string {
   }
 }
 
-export default function TopBar({ displayNumber, isLive, showBellAlert = false, onBellClick }: Props) {
+export default function TopBar({
+  displayNumber,
+  isLive,
+  showBellAlert = false,
+  onBellClick,
+  noticeCount = 0,
+  onNoticesClick,
+}: Props) {
   const [clock, setClock] = useState(addisTime());
 
   useEffect(() => {
@@ -40,6 +49,17 @@ export default function TopBar({ displayNumber, isLive, showBellAlert = false, o
       </div>
       <div className="ag-clock">
         {clock && <span>EAT {clock}</span>}
+        {noticeCount > 0 && onNoticesClick && (
+          <button
+            type="button"
+            className="ag-bell ag-notice-bell"
+            aria-label={`Notices, ${noticeCount}`}
+            onClick={onNoticesClick}
+          >
+            {'\uD83D\uDCE3'}
+            <span className="ag-notice-count">{noticeCount}</span>
+          </button>
+        )}
         {onBellClick && (
           <button
             className={`ag-bell${showBellAlert ? ' alert' : ''}`}

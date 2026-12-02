@@ -270,8 +270,9 @@ export default function SettingsPage() {
         api.get('/api/admin/settings')
             .then((res) => {
                 const data = res.data.data as SettingsResponse;
-                setSavedSettings(data.settings);
-                setForm(data.settings);
+                const settings = { ...DEFAULT_SETTINGS, ...data.settings };
+                setSavedSettings(settings);
+                setForm(settings);
                 setEmbedBaseUrl(data.embed_base_url);
             })
             .catch(() => setError('Failed to load settings'))
@@ -316,8 +317,9 @@ export default function SettingsPage() {
         try {
             const res = await api.patch('/api/admin/settings', diff);
             const data = res.data.data as SettingsResponse;
-            setSavedSettings(data.settings);
-            setForm(data.settings);
+            const settings = { ...DEFAULT_SETTINGS, ...data.settings };
+            setSavedSettings(settings);
+            setForm(settings);
             setEmbedBaseUrl(data.embed_base_url);
             setSaveSuccess(true);
             setTimeout(() => setSaveSuccess(false), 3000);

@@ -3,6 +3,8 @@ import { Loader2 } from 'lucide-react';
 import api from '@/api';
 import Modal from '@/components/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
+import NoticeRichText from '@/components/NoticeRichText';
+import { hasNoticeHtml, sanitizeNoticeHtml } from '@agent/noticeHtml';
 
 // --- Types ---
 
@@ -15,6 +17,11 @@ interface Notice {
     video_url: string | null;
     button_label: string | null;
     button_url: string | null;
+    popup_min_width?: number;
+    popup_min_height?: number;
+    popup_border_radius?: number;
+    popup_overlay?: boolean;
+    popup_dont_show_again?: boolean;
     is_active: boolean;
     starts_at: string | null;
     ends_at: string | null;
@@ -123,6 +130,11 @@ export default function NoticesPage() {
     const [formVideoUrl, setFormVideoUrl] = useState('');
     const [formButtonLabel, setFormButtonLabel] = useState('');
     const [formButtonUrl, setFormButtonUrl] = useState('');
+    const [formPopupWidth, setFormPopupWidth] = useState(480);
+    const [formPopupHeight, setFormPopupHeight] = useState(600);
+    const [formPopupRadius, setFormPopupRadius] = useState(0);
+    const [formPopupOverlay, setFormPopupOverlay] = useState(true);
+    const [formPopupNever, setFormPopupNever] = useState(false);
     const [formActive, setFormActive] = useState(true);
     const [formStartsAt, setFormStartsAt] = useState('');
     const [formEndsAt, setFormEndsAt] = useState('');
@@ -157,6 +169,11 @@ export default function NoticesPage() {
         setFormVideoUrl('');
         setFormButtonLabel('');
         setFormButtonUrl('');
+        setFormPopupWidth(480);
+        setFormPopupHeight(600);
+        setFormPopupRadius(0);
+        setFormPopupOverlay(true);
+        setFormPopupNever(false);
         setFormActive(true);
         setFormStartsAt('');
         setFormEndsAt('');
@@ -174,6 +191,11 @@ export default function NoticesPage() {
         setFormVideoUrl(notice.video_url ?? '');
         setFormButtonLabel(notice.button_label ?? '');
         setFormButtonUrl(notice.button_url ?? '');
+        setFormPopupWidth(notice.popup_min_width ?? 480);
+        setFormPopupHeight(notice.popup_min_height ?? 600);
+        setFormPopupRadius(notice.popup_border_radius ?? 0);
+        setFormPopupOverlay(notice.popup_overlay !== false);
+        setFormPopupNever(Boolean(notice.popup_dont_show_again));
         setFormActive(notice.is_active);
         setFormStartsAt(toDatetimeLocal(notice.starts_at));
         setFormEndsAt(toDatetimeLocal(notice.ends_at));
@@ -201,6 +223,11 @@ export default function NoticesPage() {
                 video_url: formVideoUrl.trim() || null,
                 button_label: formButtonLabel.trim() || null,
                 button_url: formButtonUrl.trim() || null,
+                popup_min_width: formPopupWidth,
+                popup_min_height: formPopupHeight,
+                popup_border_radius: formPopupRadius,
+                popup_overlay: formPopupOverlay,
+                popup_dont_show_again: formPopupNever,
                 is_active: formActive,
                 starts_at: fromDatetimeLocal(formStartsAt),
                 ends_at: fromDatetimeLocal(formEndsAt),
@@ -367,7 +394,7 @@ export default function NoticesPage() {
                 onClose={closeModal}
                 title={editingNotice ? 'Edit Notice' : 'New Notice'}
                 subtitle="Shown on every agent's portal page"
-                size="small"
+                size="wide"
                 showCloseButton={!isSaving}
                 footer={
                     <>
@@ -389,14 +416,7 @@ export default function NoticesPage() {
                         <label className="form-label">
                             Message<span className="req">*</span>
                         </label>
-                        <textarea
-                            className="form-textarea"
-                            value={formBody}
-                            onChange={(e) => setFormBody(e.target.value)}
-                            maxLength={1000}
-                            rows={4}
-                            placeholder="What should agents know?"
-                        />
+                        <NoticeRichText value={formBody} onChange={setFormBody} />
                     </div>
 
                     <div className="form-row">
@@ -481,6 +501,85 @@ export default function NoticesPage() {
                         />
                         <div className="form-help">
                             Leave both blank if the notice has no action. Agents see a full-width button only when a label and a link are set.
+                        </div>
+                    </div>
+
+                    <div className="form-row">
+                        <label className="form-label">Popup</label>
+                        <div className="notice-settings">
+                            <label className="form-label">
+                                Minimum width <span className="hint">px</span>
+                                <input
+                                    type="number"
+                                    className="form-input"
+                                    min={240}
+                                    max={800}
+                                    value={formPopupWidth}
+                                    onChange={(e) => setFormPopupWidth(Number(e.target.value))}
+                                />
+                            </label>
+                            <label className="form-label">
+                                Minimum height <span className="hint">px</span>
+                                <input
+                                    type="number"
+                                    className="form-input"
+                                    min={200}
+                                    max={900}
+                                    value={formPopupHeight}
+                                    onChange={(e) => setFormPopupHeight(Number(e.target.value))}
+                                />
+                            </label>
+                            <label className="form-label">
+                                Border radius <span className="hint">px</span>
+                                <input
+                                    type="range"
+                                    min={0}
+                                    max={48}
+                                    value={formPopupRadius}
+                                    onChange={(e) => setFormPopupRadius(Number(e.target.value))}
+                                />
+                                <input
+                                    type="number"
+                                    className="form-input"
+                                    min={0}
+                                    max={48}
+                                    value={formPopupRadius}
+                                    onChange={(e) => setFormPopupRadius(Number(e.target.value))}
+                                />
+                            </label>
+                            <div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' }}>
+                                    <span>Background overlay</span>
+                                    <ToggleSwitch on={formPopupOverlay} onClick={() => setFormPopupOverlay(!formPopupOverlay)} />
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' }}>
+                                    <span>&quot;Don&apos;t show again&quot; checkbox</span>
+                                    <ToggleSwitch on={formPopupNever} onClick={() => setFormPopupNever(!formPopupNever)} />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="form-row">
+                        <label className="form-label">Preview</label>
+                        <div className={formPopupOverlay ? 'notice-preview-stage' : 'notice-preview-stage is-clear'}>
+                            <div
+                                className="notice-preview-card"
+                                style={{ borderRadius: formPopupRadius, width: Math.min(formPopupWidth, 280) }}
+                            >
+                                <div className="tag">{formPriority === 'urgent' ? 'Urgent' : 'Notice'}</div>
+                                <h4>{formTitle || 'Notice'}</h4>
+                                {hasNoticeHtml(formBody) ? (
+                                    <div className="nb-rich" dangerouslySetInnerHTML={{ __html: sanitizeNoticeHtml(formBody) }} />
+                                ) : (
+                                    <p>{formBody || 'Message preview'}</p>
+                                )}
+                                {formButtonLabel.trim() && formButtonUrl.trim() && (
+                                    <div className="ok">{formButtonLabel.trim()} →</div>
+                                )}
+                                {formPopupNever && <div style={{ marginTop: 8, fontSize: '.72rem' }}>☐ Don&apos;t show again</div>}
+                                <div className="ok">OK, got it</div>
+                            </div>
                         </div>
                     </div>
 

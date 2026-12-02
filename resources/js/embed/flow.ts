@@ -1,5 +1,6 @@
 import { I18N, getLang } from './i18n';
 import { esc } from './util';
+import { noticeBodyHtml } from '../agent/noticeHtml';
 import { resolveRecents } from './recents';
 import {
   buildTelegramUrl,
@@ -264,7 +265,7 @@ export function renderHomeExtras(deps: FlowDeps): void {
           return `
             <div class="notice">
               <div class="nb-tag">${n.priority === 'urgent' ? '\uD83D\uDCE3' : '\uD83D\uDCCC'} ${esc(n.title || '')}</div>
-              <p>${esc(n.body)}</p>
+              ${noticeBodyHtml(n.body)}
               ${videoHtml}
               ${buttonHtml}
             </div>`;

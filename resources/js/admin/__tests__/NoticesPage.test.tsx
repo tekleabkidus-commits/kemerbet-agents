@@ -104,7 +104,7 @@ describe('NoticesPage', () => {
         expect(screen.getByText('New Notice')).toBeInTheDocument();
 
         await user.type(
-            screen.getByPlaceholderText('What should agents know?'),
+            screen.getByRole('textbox', { name: 'Message' }),
             'System maintenance tonight',
         );
         await user.type(screen.getByPlaceholderText('Join Telegram group'), 'Join Telegram group');
@@ -124,6 +124,11 @@ describe('NoticesPage', () => {
                 video_url: null,
                 button_label: 'Join Telegram group',
                 button_url: 'https://t.me/kemerbet_agents',
+                popup_min_width: 480,
+                popup_min_height: 600,
+                popup_border_radius: 0,
+                popup_overlay: true,
+                popup_dont_show_again: false,
                 is_active: true,
                 starts_at: null,
                 ends_at: null,

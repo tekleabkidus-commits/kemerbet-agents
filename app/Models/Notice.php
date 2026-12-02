@@ -37,6 +37,11 @@ class Notice extends Model
         'video_url',
         'button_label',
         'button_url',
+        'popup_min_width',
+        'popup_min_height',
+        'popup_border_radius',
+        'popup_overlay',
+        'popup_dont_show_again',
         'is_active',
         'starts_at',
         'ends_at',
@@ -49,6 +54,11 @@ class Notice extends Model
     protected $attributes = [
         'priority' => self::PRIORITY_INFO,
         'audience' => self::AUDIENCE_AGENT,
+        'popup_min_width' => 480,
+        'popup_min_height' => 600,
+        'popup_border_radius' => 0,
+        'popup_overlay' => true,
+        'popup_dont_show_again' => false,
         'is_active' => true,
         'send_push' => false,
     ];
@@ -58,6 +68,11 @@ class Notice extends Model
         return [
             'is_active' => 'boolean',
             'send_push' => 'boolean',
+            'popup_min_width' => 'integer',
+            'popup_min_height' => 'integer',
+            'popup_border_radius' => 'integer',
+            'popup_overlay' => 'boolean',
+            'popup_dont_show_again' => 'boolean',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
         ];

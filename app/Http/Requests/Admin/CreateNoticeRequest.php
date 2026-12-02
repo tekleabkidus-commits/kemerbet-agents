@@ -20,12 +20,17 @@ class CreateNoticeRequest extends FormRequest
     {
         return [
             'title' => ['nullable', 'string', 'max:150'],
-            'body' => ['required', 'string', 'max:1000'],
+            'body' => ['required', 'string', 'max:5000'],
             'priority' => ['nullable', 'string', 'in:urgent,info'],
             'audience' => ['nullable', 'string', 'in:agent,player,both'],
             'video_url' => ['nullable', 'string', 'max:500', 'regex:/^$|^https?:\/\/(www\.)?(youtube\.com\/(watch\?v=|embed\/)|youtu\.be\/)[\w\-_]+|^https?:\/\/\S+\.(mp4|webm|mov)(\?\S*)?$|^https?:\/\/(iframe|player)\.mediadelivery\.net\/\S+$/i'],
             'button_label' => ['nullable', 'string', 'max:40', 'required_with:button_url'],
             'button_url' => ['nullable', 'string', 'max:500', 'url:http,https', 'required_with:button_label'],
+            'popup_min_width' => ['nullable', 'integer', 'min:240', 'max:800'],
+            'popup_min_height' => ['nullable', 'integer', 'min:200', 'max:900'],
+            'popup_border_radius' => ['nullable', 'integer', 'min:0', 'max:48'],
+            'popup_overlay' => ['nullable', 'boolean'],
+            'popup_dont_show_again' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => $this->filled('starts_at')
