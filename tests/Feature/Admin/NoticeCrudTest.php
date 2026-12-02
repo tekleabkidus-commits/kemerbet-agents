@@ -82,6 +82,123 @@ test('create validation rejects missing body, long body, and bad priority', func
         ->assertJsonValidationErrors(['priority']);
 });
 
+test('notice button fields are saved together and rejected when incomplete or not http(s)', function () {
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'button_label' => 'Join Telegram group',
+            'button_url' => 'https://t.me/kemerbet_agents',
+        ]))
+        ->assertStatus(201)
+        ->assertJsonPath('data.button_label', 'Join Telegram group')
+        ->assertJsonPath('data.button_url', 'https://t.me/kemerbet_agents');
+
+    $this->assertDatabaseHas('notices', [
+        'button_label' => 'Join Telegram group',
+        'button_url' => 'https://t.me/kemerbet_agents',
+    ]);
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'button_label' => '   ',
+            'button_url' => '',
+        ]))
+        ->assertStatus(201)
+        ->assertJsonPath('data.button_label', null)
+        ->assertJsonPath('data.button_url', null);
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'button_label' => str_repeat('a', 40),
+            'button_url' => 'http://example.com/ok',
+        ]))
+        ->assertStatus(201);
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'button_label' => 'Join',
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['button_url']);
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'button_url' => 'https://t.me/kemerbet_agents',
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['button_label']);
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'button_label' => 'Files',
+            'button_url' => 'ftp://files.example.com/a',
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['button_url']);
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'button_label' => 'Bad',
+            'button_url' => 'javascript:alert(1)',
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['button_url']);
+
+    $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'button_label' => str_repeat('a', 41),
+            'button_url' => 'https://t.me/kemerbet_agents',
+        ]))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['button_label']);
+});
+
+test('updating a notice can set and clear its button without dropping it on other edits', function () {
+    $notice = Notice::create(noticeAttributes([
+        'created_by' => $this->admin->id,
+        'button_label' => 'Join',
+        'button_url' => 'https://t.me/kemerbet_agents',
+    ]));
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/notices/{$notice->id}", [
+            'body' => 'Updated body',
+        ])
+        ->assertOk();
+
+    expect($notice->fresh()->button_label)->toBe('Join')
+        ->and($notice->fresh()->button_url)->toBe('https://t.me/kemerbet_agents');
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/notices/{$notice->id}", [
+            'button_label' => 'Watch video',
+            'button_url' => 'https://example.com/watch',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.button_label', 'Watch video');
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/notices/{$notice->id}", [
+            'button_label' => 'Only label',
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['button_url']);
+
+    expect($notice->fresh()->button_label)->toBe('Watch video')
+        ->and($notice->fresh()->button_url)->toBe('https://example.com/watch');
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/notices/{$notice->id}", [
+            'button_label' => '',
+            'button_url' => '   ',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.button_label', null)
+        ->assertJsonPath('data.button_url', null);
+
+    expect($notice->fresh()->button_label)->toBeNull()
+        ->and($notice->fresh()->button_url)->toBeNull();
+});
+
 // 4. Validation: ends_at must be after starts_at when both present
 test('create validation rejects ends_at before starts_at', function () {
     $this->actingAs($this->admin)

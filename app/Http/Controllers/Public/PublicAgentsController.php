@@ -73,8 +73,7 @@ class PublicAgentsController extends Controller
             $selected = $reserved->concat($remaining)->concat($extra)->values();
             if (! ($data['settings']['shuffle_live_agents'] ?? true)) {
                 $selected = $reserved->sortBy('pinned_at')
-                    ->concat($remaining->concat($extra)->sort(fn (Agent $a, Agent $b) =>
-                        ($b->effectiveRank() <=> $a->effectiveRank())
+                    ->concat($remaining->concat($extra)->sort(fn (Agent $a, Agent $b) => ($b->effectiveRank() <=> $a->effectiveRank())
                         ?: ($a->display_number <=> $b->display_number)))
                     ->values();
             }
@@ -257,6 +256,8 @@ class PublicAgentsController extends Controller
                     'body' => $n->body,
                     'priority' => $n->priority,
                     'video_url' => $n->video_url,
+                    'button_label' => $n->button_label,
+                    'button_url' => $n->button_url,
                 ])->values()->all(),
             'settings' => [
                 'chat_prefilled_message' => $prefillMessage,
