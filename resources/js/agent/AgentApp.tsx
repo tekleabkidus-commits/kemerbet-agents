@@ -8,7 +8,7 @@ import InvalidCard from './components/InvalidCard';
 import DisabledCard from './components/DisabledCard';
 import StatusZone from './components/StatusZone';
 import WithdrawalSettings from './components/WithdrawalSettings';
-import AgentNoticeZone from './components/AgentNoticeZone';
+import AgentNoticePopup from './components/AgentNoticePopup';
 import AlertsZone from './components/AlertsZone';
 import Toast from './components/Toast';
 import BottomSheetModal from './components/BottomSheetModal';
@@ -26,6 +26,7 @@ export default function AgentApp({ token }: { token: string }) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
+  const [noticeSignal, setNoticeSignal] = useState(0);
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     return Notification.permission;
@@ -216,6 +217,8 @@ export default function AgentApp({ token }: { token: string }) {
         <TopBar
           displayNumber={serverState.agent.display_number}
           isLive={serverState.status.is_live}
+          noticeCount={serverState.notices?.length ?? 0}
+          onNoticesClick={() => setNoticeSignal((value) => value + 1)}
           showBellAlert={permission === 'default'}
           onBellClick={
             permission === 'default'
@@ -237,8 +240,6 @@ export default function AgentApp({ token }: { token: string }) {
       )}
       {(pageState === 'live' || pageState === 'offline') && serverState && (
         <>
-          {/* Notice UI stays in this one component so the popup PR can replace it without touching the dashboard. */}
-          <AgentNoticeZone notices={serverState.notices ?? []} />
           <StatusZone
             state={serverState}
             onSelectDuration={serverState.status.is_live ? handleExtend : handleGoOnline}
@@ -263,6 +264,7 @@ export default function AgentApp({ token }: { token: string }) {
           </div>
         </>
       )}
+      <AgentNoticePopup notices={serverState?.notices ?? []} openSignal={noticeSignal} />
       <BottomSheetModal
         open={offlineModalOpen}
         onClose={() => setOfflineModalOpen(false)}

@@ -4,15 +4,16 @@
 
 ## Agent dashboard cards (2026-12-02)
 
-The agent secret page (`/a/{token}`) uses the approved Option 2 dashboard-card layout: welcome header, notice board, status hero (countdown, ends-at, session progress), segmented duration picker, today's online time and taps, recent activity, withdrawal settings, alerts, and contact admin. Stats and activity read the existing state payload (`metrics` from `click_events` / `status_events`, `recent_activity` from `status_events`). No new payload fields. Extend still replaces the remaining time with the picked duration; the button says "Reset to N min" for that reason. The 11 PM EAT duration rules still come from `available_durations`.
+The agent secret page (`/a/{token}`) uses the approved Option 2 dashboard-card layout: welcome header, status hero (countdown, ends-at, session progress), segmented duration picker, today's online time and taps, recent activity, withdrawal settings, alerts, and contact admin. Stats and activity read the existing state payload (`metrics` from `click_events` / `status_events`, `recent_activity` from `status_events`). Extend still replaces the remaining time with the picked duration; the button says "Reset to N min" for that reason. The 11 PM EAT duration rules still come from `available_durations`.
 
-Notice rendering stays in `AgentNoticeZone`, mounted once from `AgentApp`. PR #5 (`cursor/agent-notice-popup-3fc9`) can replace that component with the popup and add its TopBar bell without reflowing the cards.
+Notices open as `AgentNoticePopup` instead of an inline board. The megaphone sits in the dashboard header `.o2-right`, next to the push-permission bell.
 
 Today's tap count no longer drops clicks that arrive while the agent is live. `SessionMinutesCalculator` was calling `utc()` on the caller's "now" carbon.
 
-## Notice board (2026-12-02)
+## Notice popup (2026-12-02)
 
-Agent secret page notice board now sits directly under the top bar (above Your status) and matches the approved mockup: gold count badge, glowing hero card, compact cards, and a Show all expander when more than two notices are visible. Notices can carry an optional http(s) button (`button_label`, `button_url`); the admin create/edit modal edits both, and the public player payload plus embed render the same button. No read tracking.
+The agent secret page opens a gold popup when a notice is new or edited. Dismissal is stored in localStorage (notice id plus `updated_at`). A per-notice "Don't show again" checkbox hides that notice permanently. The header megaphone reopens the popup. Bodies may be sanitized HTML. Each notice stores popup width, height, corner radius, overlay, and whether the checkbox is offered.
+
 **Current phase:** Phase H — Admin Polish & Security (in progress)
 **Build progress:** Phase A–G functionally complete. Phase H near-complete — H1, H2, H3, EV1-3, Wave 2 shipped.
 

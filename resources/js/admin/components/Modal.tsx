@@ -12,7 +12,7 @@ interface ModalProps {
     children: ReactNode;
     footer: ReactNode;
     footerSplit?: boolean;
-    size?: 'default' | 'small';
+    size?: 'default' | 'small' | 'wide';
     showCloseButton?: boolean;
     variant?: 'edit' | 'confirm';
 }
@@ -101,7 +101,7 @@ export default function Modal({
             onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
         >
             <div
-                className={`modal ${size === 'small' ? 'modal-small' : ''}`}
+                className={`modal ${size === 'small' ? 'modal-small' : ''} ${size === 'wide' ? 'modal-wide' : ''}`}
                 ref={modalRef}
                 onClick={(e) => e.stopPropagation()}
             >

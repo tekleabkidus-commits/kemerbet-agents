@@ -100,6 +100,7 @@ describe('Agent dashboard', () => {
     vi.mocked(fetchState).mockReset();
     vi.mocked(goOnline).mockReset();
     vi.mocked(extend).mockReset();
+    localStorage.clear();
     vi.mocked(goOffline).mockReset();
     vi.mocked(goOnline).mockImplementation(async () => makeState());
     vi.mocked(extend).mockImplementation(async () => makeState());
@@ -145,8 +146,11 @@ describe('Agent dashboard', () => {
     expect(screen.getByText('Extended to 1 hour').closest('li')?.querySelector('.ex')).toBeTruthy();
     expect(screen.getByText('today')).toBeInTheDocument();
 
-    expect(screen.getByRole('region', { name: 'Notice board' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Join the agents Telegram group')).toBeInTheDocument();
+    const noticeButton = screen.getByRole('button', { name: 'Notices, 1' });
+    expect(noticeButton).toHaveClass('ag-notice-bell');
+    expect(document.querySelector('.o2-right')?.contains(noticeButton)).toBe(true);
 
     expect(screen.getByText('KB-4821')).toBeInTheDocument();
     expect(screen.getByText(/Range 1,000/)).toBeInTheDocument();

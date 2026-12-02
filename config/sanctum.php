@@ -18,12 +18,27 @@ return [
     |
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-        // Sanctum::currentRequestHost(),
-    ))),
+    'stateful' => array_values(array_unique(array_filter(array_map(
+        trim(...),
+        array_merge(
+            explode(',', (string) env(
+                'SANCTUM_STATEFUL_DOMAINS',
+                'localhost,localhost:5174,localhost:8001,127.0.0.1,127.0.0.1:8001'
+            )),
+            [
+                'localhost',
+                'localhost:5174',
+                'localhost:8001',
+                '127.0.0.1',
+                '127.0.0.1:8000',
+                '127.0.0.1:8001',
+                '::1',
+                // Same-origin SPA requests (admin on this host) stay cookie-authenticated
+                // even when SANCTUM_STATEFUL_DOMAINS forgot 127.0.0.1 or a preview host.
+                Sanctum::$currentRequestHostPlaceholder,
+            ],
+        )
+    )))),
 
     /*
     |--------------------------------------------------------------------------

@@ -49,7 +49,13 @@ test('agent state includes currently visible notices', function () {
         ->and($notices[0]['priority'])->toBe('urgent');
     expect($notices[0])->toHaveKey('created_at');
     expect($notices[0]['button_label'])->toBeNull()
-        ->and($notices[0]['button_url'])->toBeNull();
+        ->and($notices[0]['button_url'])->toBeNull()
+        ->and($notices[0]['popup_min_width'])->toBe(480)
+        ->and($notices[0]['popup_min_height'])->toBe(600)
+        ->and($notices[0]['popup_border_radius'])->toBe(0)
+        ->and($notices[0]['popup_overlay'])->toBeTrue()
+        ->and($notices[0]['popup_dont_show_again'])->toBeFalse();
+    expect($notices[0])->toHaveKey('updated_at');
 });
 
 test('agent state includes notice button label and url when both are set', function () {

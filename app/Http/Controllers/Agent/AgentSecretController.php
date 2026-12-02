@@ -326,7 +326,13 @@ class AgentSecretController extends Controller
                 'priority' => $notice->priority,
                 'button_label' => $notice->button_label,
                 'button_url' => $notice->button_url,
+                'popup_min_width' => (int) $notice->popup_min_width,
+                'popup_min_height' => (int) $notice->popup_min_height,
+                'popup_border_radius' => (int) $notice->popup_border_radius,
+                'popup_overlay' => (bool) $notice->popup_overlay,
+                'popup_dont_show_again' => (bool) $notice->popup_dont_show_again,
                 'created_at' => $notice->created_at->toIso8601String(),
+                'updated_at' => $notice->updated_at->toIso8601String(),
             ])->values(),
         ];
     }
