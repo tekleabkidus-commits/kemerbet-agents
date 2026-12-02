@@ -2,6 +2,14 @@
 
 **Last updated:** 2026-12-02
 
+## Agent dashboard cards (2026-12-02)
+
+The agent secret page (`/a/{token}`) uses the approved Option 2 dashboard-card layout: welcome header, notice board, status hero (countdown, ends-at, session progress), segmented duration picker, today's online time and taps, recent activity, withdrawal settings, alerts, and contact admin. Stats and activity read the existing state payload (`metrics` from `click_events` / `status_events`, `recent_activity` from `status_events`). No new payload fields. Extend still replaces the remaining time with the picked duration; the button says "Reset to N min" for that reason. The 11 PM EAT duration rules still come from `available_durations`.
+
+Notice rendering stays in `AgentNoticeZone`, mounted once from `AgentApp`. PR #5 (`cursor/agent-notice-popup-3fc9`) can replace that component with the popup and add its TopBar bell without reflowing the cards.
+
+Today's tap count no longer drops clicks that arrive while the agent is live. `SessionMinutesCalculator` was calling `utc()` on the caller's "now" carbon.
+
 ## Notice board (2026-12-02)
 
 Agent secret page notice board now sits directly under the top bar (above Your status) and matches the approved mockup: gold count badge, glowing hero card, compact cards, and a Show all expander when more than two notices are visible. Notices can carry an optional http(s) button (`button_label`, `button_url`); the admin create/edit modal edits both, and the public player payload plus embed render the same button. No read tracking.

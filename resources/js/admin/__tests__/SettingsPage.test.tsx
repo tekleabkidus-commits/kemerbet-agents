@@ -24,6 +24,9 @@ const mockedPost = vi.mocked(api.post);
 
 const mockSettings = {
     prefill_message: 'Hi Kemerbet agent, I want to deposit',
+    deposit_quick_amounts: [200, 300, 500, 1000],
+    withdrawal_quick_amounts: [200, 500, 1000],
+    withdrawal_bank_options: [] as string[],
     onboarding_video_url: '',
     agent_hide_after_hours: 12,
     public_refresh_interval_seconds: 60,

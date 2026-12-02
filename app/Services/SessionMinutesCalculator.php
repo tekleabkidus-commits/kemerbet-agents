@@ -63,7 +63,9 @@ class SessionMinutesCalculator
         Carbon $rangeStart,
         Carbon $rangeEnd,
     ): float {
-        $end = $this->findSessionEnd($agent, $onlineEvent, $rangeEnd)->utc();
+        // copy() first. A live session returns the caller's "now", and utc()
+        // mutates in place, which used to hide the latest taps on the agent page.
+        $end = $this->findSessionEnd($agent, $onlineEvent, $rangeEnd)->copy()->utc();
         $rStart = $rangeStart->copy()->utc();
         $rEnd = $rangeEnd->copy()->utc();
         $eventStart = $onlineEvent->created_at->copy()->utc();

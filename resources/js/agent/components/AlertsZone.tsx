@@ -16,9 +16,11 @@ export default function AlertsZone({ permission, onEnable }: Props) {
   const granted = permission === 'granted';
 
   return (
-    <div className="zone" style={{ padding: 12 }}>
+    <div className="zone alerts-zone">
       <div className="tg">
-        <div className="ti">{'\uD83D\uDD14'}</div>
+        <div className="ti" aria-hidden="true">
+          {'\uD83D\uDD14'}
+        </div>
         <div className="tt">
           <b>Alerts &amp; reminders</b>
           <span>Time warnings before your session ends</span>
@@ -26,7 +28,7 @@ export default function AlertsZone({ permission, onEnable }: Props) {
         {granted ? (
           <span className="st-ok">Enabled {'\u2713'}</span>
         ) : permission === 'denied' ? (
-          <span className="st-ok" style={{ color: '#8a98ac' }}>Blocked</span>
+          <span className="st-ok st-muted">Blocked</span>
         ) : (
           <button type="button" className="st-btn" onClick={onEnable}>
             Enable

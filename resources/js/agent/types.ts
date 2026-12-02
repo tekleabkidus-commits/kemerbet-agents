@@ -15,12 +15,12 @@ export interface AgentStatus {
 export interface AgentMetrics {
   clicks_today: number | null;
   clicks_yesterday: number | null;
-  live_time_today_minutes: number;
-  sessions_today: number;
+  live_time_today_minutes: number | null;
+  sessions_today: number | null;
 }
 
 export interface ActivityEvent {
-  event_type: 'went_online' | 'went_offline' | 'extended';
+  event_type: 'went_online' | 'went_offline' | 'extended' | 'session_expired';
   description: string;
   created_at: string; // ISO 8601
 }
