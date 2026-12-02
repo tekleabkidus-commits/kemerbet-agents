@@ -1,54 +1,41 @@
 import type { ActivityEvent } from '../types';
+import { formatEatClock, isSameEatDay } from '../format';
 
 interface Props {
   events: ActivityEvent[];
 }
 
-const DOT_CLASS: Record<string, string> = {
-  went_online: 'online',
-  went_offline: 'offline',
-  extended: 'extend',
+const DOT: Record<string, string> = {
+  went_online: 'on',
+  extended: 'ex',
+  went_offline: 'of',
+  session_expired: 'of',
 };
-
-const ACTION_LABEL: Record<string, string> = {
-  went_online: 'Went online',
-  went_offline: 'Set offline',
-  extended: 'Extended time',
-};
-
-function relativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const diffMin = Math.floor(diffMs / 60_000);
-
-  if (diffMin < 1) return 'Just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return 'Yesterday';
-  return `${diffDays}d ago`;
-}
 
 export default function Activity({ events }: Props) {
-  if (events.length === 0) return null;
+  const today = events.filter((event) => isSameEatDay(event.created_at));
+  const shown = today.length > 0 ? today : events;
+  const label = today.length > 0 ? 'today' : events.length > 0 ? 'latest' : 'today';
 
   return (
-    <div className="activity">
-      <div className="section-title">Recent Activity</div>
-      <ul className="activity-list">
-        {events.map((event, i) => (
-          <li key={i} className="activity-item">
-            <span className={`activity-dot ${DOT_CLASS[event.event_type] ?? ''}`}></span>
-            <div className="activity-text">
-              <div className="activity-action">{ACTION_LABEL[event.event_type] ?? event.event_type}</div>
-              <div className="activity-detail">{event.description}</div>
-            </div>
-            <div className="activity-time">{relativeTime(event.created_at)}</div>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <section className="o2-card" aria-label="Recent activity">
+      <div className="o2-ch">
+        <h3>Recent activity</h3>
+        <span>{label}</span>
+      </div>
+      {shown.length === 0 ? (
+        <p className="o2-empty">No activity yet</p>
+      ) : (
+        <ul className="o2-act">
+          {shown.map((event, index) => (
+            <li key={`${event.event_type}-${event.created_at}-${index}`}>
+              <i className={`dt ${DOT[event.event_type] ?? 'of'}`} aria-hidden="true" />
+              <span>{event.description || event.event_type}</span>
+              <time dateTime={event.created_at}>{formatEatClock(event.created_at, false)}</time>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

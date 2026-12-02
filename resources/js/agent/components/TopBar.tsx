@@ -35,6 +35,7 @@ export default function TopBar({
   onNoticesClick,
 }: Props) {
   const [clock, setClock] = useState(addisTime());
+  const number = pad(displayNumber);
 
   useEffect(() => {
     const id = setInterval(() => setClock(addisTime()), 30_000);
@@ -42,12 +43,17 @@ export default function TopBar({
   }, []);
 
   return (
-    <div className="ag-topbar">
-      <div className={`ag-logo${isLive ? '' : ' off'}`}>
-        <span className="live-indicator" />
-        Agent #{pad(displayNumber)}
+    <header className="o2-head" data-live={isLive ? 'yes' : 'no'}>
+      <div className="o2-who">
+        <div className="o2-av" aria-hidden="true">
+          {number}
+        </div>
+        <div>
+          <small>Welcome back</small>
+          <b>Agent #{number}</b>
+        </div>
       </div>
-      <div className="ag-clock">
+      <div className="o2-right">
         {clock && <span>EAT {clock}</span>}
         {noticeCount > 0 && onNoticesClick && (
           <button
@@ -62,6 +68,7 @@ export default function TopBar({
         )}
         {onBellClick && (
           <button
+            type="button"
             className={`ag-bell${showBellAlert ? ' alert' : ''}`}
             aria-label="Notifications"
             onClick={onBellClick}
@@ -70,6 +77,6 @@ export default function TopBar({
           </button>
         )}
       </div>
-    </div>
+    </header>
   );
 }

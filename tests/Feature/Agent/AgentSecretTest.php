@@ -345,6 +345,25 @@ test('clicks_today returns 0 when no clicks exist', function () {
     expect($response->json('metrics.clicks_yesterday'))->toBe(0);
 });
 
+test('clicks_today still counts clicks that arrive while the agent is live', function () {
+    Carbon::setTestNow(Carbon::parse('2026-04-29 15:00:00', 'Africa/Addis_Ababa'));
+
+    $this->postJson(goOnlineUrl($this->tokenValue), ['duration_minutes' => 60])->assertOk();
+
+    ClickEvent::create([
+        'agent_id' => $this->agent->id,
+        'click_type' => 'deposit',
+        'visitor_id' => 'live-visitor',
+        'ip_address' => '127.0.0.1',
+        'created_at' => now(),
+    ]);
+
+    $this->getJson(stateUrl($this->tokenValue))
+        ->assertOk()
+        ->assertJsonPath('status.is_live', true)
+        ->assertJsonPath('metrics.clicks_today', 1);
+});
+
 test('clicks_today counts clicks created today', function () {
     Carbon::setTestNow(Carbon::create(2026, 4, 29, 12, 0, 0, 'UTC'));
 

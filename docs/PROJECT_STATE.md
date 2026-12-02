@@ -2,9 +2,17 @@
 
 **Last updated:** 2026-12-02
 
+## Agent dashboard cards (2026-12-02)
+
+The agent secret page (`/a/{token}`) uses the approved Option 2 dashboard-card layout: welcome header, status hero (countdown, ends-at, session progress), segmented duration picker, today's online time and taps, recent activity, withdrawal settings, alerts, and contact admin. Stats and activity read the existing state payload (`metrics` from `click_events` / `status_events`, `recent_activity` from `status_events`). Extend still replaces the remaining time with the picked duration; the button says "Reset to N min" for that reason. The 11 PM EAT duration rules still come from `available_durations`.
+
+Notices open as `AgentNoticePopup` instead of an inline board. The megaphone sits in the dashboard header `.o2-right`, next to the push-permission bell.
+
+Today's tap count no longer drops clicks that arrive while the agent is live. `SessionMinutesCalculator` was calling `utc()` on the caller's "now" carbon.
+
 ## Notice popup (2026-12-02)
 
-The agent secret page opens a gold popup when a notice is new or edited. Dismissal is stored in localStorage (notice id plus `updated_at`). A per-notice "Don't show again" checkbox hides that notice permanently. The top bar megaphone reopens the popup. Bodies may be sanitized HTML. Each notice stores popup width, height, corner radius, overlay, and whether the checkbox is offered.
+The agent secret page opens a gold popup when a notice is new or edited. Dismissal is stored in localStorage (notice id plus `updated_at`). A per-notice "Don't show again" checkbox hides that notice permanently. The header megaphone reopens the popup. Bodies may be sanitized HTML. Each notice stores popup width, height, corner radius, overlay, and whether the checkbox is offered.
 
 **Current phase:** Phase H — Admin Polish & Security (in progress)
 **Build progress:** Phase A–G functionally complete. Phase H near-complete — H1, H2, H3, EV1-3, Wave 2 shipped.

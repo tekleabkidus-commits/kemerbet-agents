@@ -14,7 +14,9 @@ function formatLiveTime(minutes: number): string {
 
 export default function InfoStrip({ metrics }: Props) {
   const hasClicks = metrics.clicks_today !== null;
-  const hasLiveTime = metrics.live_time_today_minutes > 0 || metrics.sessions_today > 0;
+  const liveMinutes = metrics.live_time_today_minutes ?? 0;
+  const sessions = metrics.sessions_today ?? 0;
+  const hasLiveTime = liveMinutes > 0 || sessions > 0;
 
   // Hide entire strip if no data at all
   if (!hasClicks && !hasLiveTime) return null;
@@ -37,8 +39,8 @@ export default function InfoStrip({ metrics }: Props) {
       {hasLiveTime && (
         <div className="info-tile">
           <div className="label">Live time today</div>
-          <div className="value">{formatLiveTime(metrics.live_time_today_minutes)}</div>
-          <div className="sub">Across {metrics.sessions_today} session{metrics.sessions_today !== 1 ? 's' : ''}</div>
+          <div className="value">{formatLiveTime(liveMinutes)}</div>
+          <div className="sub">Across {sessions} session{sessions !== 1 ? 's' : ''}</div>
         </div>
       )}
     </div>

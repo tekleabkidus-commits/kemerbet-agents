@@ -80,9 +80,8 @@ export default function WithdrawalSettings({ settings, isProcessing, onSave }: P
             </button>
           </div>
           <div className="wd-fnote">
-            Lower this any time you&apos;re running out of cash &mdash; players asking
-            for more than this won&apos;t see you. Minimum withdrawal ({fmt(min)} ETB)
-            and maximum ({fmt(ceiling)} ETB) are set by admin.
+            Players above this amount won&apos;t be sent to you. Range {fmt(min)} &ndash;{' '}
+            {fmt(ceiling)} ETB.
           </div>
         </div>
       )}
@@ -98,7 +97,7 @@ export default function WithdrawalSettings({ settings, isProcessing, onSave }: P
         </div>
         <div className="wd-fnote">
           {hasId
-            ? "Players' auto-message includes this ID so they can start the withdrawal immediately. Wrong or changed ID? Contact admin - only they can edit it. Agents without an ID don't appear for withdrawals."
+            ? 'Only an admin can change this ID. Contact admin if it is wrong.'
             : "You have no Withdrawal ID yet, so you won't appear for withdrawals. Contact admin to set one."}
         </div>
       </div>
