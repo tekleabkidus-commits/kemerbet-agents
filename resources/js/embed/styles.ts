@@ -197,6 +197,7 @@ export const STYLES = `
 .notice .vid .play{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--gold-light));display:grid;place-items:center;font-size:11px;color:var(--bg-darker);flex:0 0 auto}
 .notice .vid b{font-size:.78rem;font-weight:700;display:block}
 .notice .vid small{font-size:.66rem;color:var(--text-dim)}
+.notice .nb-action{display:flex;width:100%;margin-top:11px;align-items:center;justify-content:center;gap:8px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--bg-darker);font-weight:800;font-size:.78rem;text-decoration:none}
 
 .refresh-indicator{position:fixed;top:16px;left:16px;display:flex;align-items:center;gap:8px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:999px;padding:6px 13px;font-size:.7rem;color:var(--text-muted);opacity:0;transition:opacity .3s ease;z-index:50;backdrop-filter:blur(10px)}
 .refresh-indicator.show{opacity:1}

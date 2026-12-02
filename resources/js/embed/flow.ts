@@ -117,6 +117,19 @@ export function showScreen(shadow: ShadowRoot, name: ScreenName): void {
   shadow.getElementById(id)?.scrollIntoView({ block: 'nearest' });
 }
 
+function noticeButtonHtml(label: string | null | undefined, url: string | null | undefined): string {
+  const text = label?.trim();
+  const raw = url?.trim();
+  if (!text || !raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+  } catch {
+    return '';
+  }
+  return `<a class="nb-action" href="${esc(raw)}" target="_blank" rel="noopener noreferrer">${esc(text)} →</a>`;
+}
+
 function youTubeId(url: string): string | null {
   if (!url) return null;
   const patterns = [
@@ -247,11 +260,13 @@ export function renderHomeExtras(deps: FlowDeps): void {
           const videoHtml = playable
             ? `<div class="videobox nb-video" data-video="${esc(n.video_url ?? '')}"><div class="vplay">\u25B6</div><b>${t.withdraw_howto}</b></div>`
             : '';
+          const buttonHtml = noticeButtonHtml(n.button_label, n.button_url);
           return `
             <div class="notice">
               <div class="nb-tag">${n.priority === 'urgent' ? '\uD83D\uDCE3' : '\uD83D\uDCCC'} ${esc(n.title || '')}</div>
               <p>${esc(n.body)}</p>
               ${videoHtml}
+              ${buttonHtml}
             </div>`;
         })
         .join('');

@@ -30,6 +30,8 @@ export interface NoticeItem {
   title: string | null;
   body: string;
   priority: 'urgent' | 'info';
+  button_label?: string | null;
+  button_url?: string | null;
   created_at: string; // ISO 8601
 }
 

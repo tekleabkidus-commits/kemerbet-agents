@@ -48,6 +48,35 @@ test('agent state includes currently visible notices', function () {
         ->and($notices[0]['body'])->toBe('New payout schedule this weekend.')
         ->and($notices[0]['priority'])->toBe('urgent');
     expect($notices[0])->toHaveKey('created_at');
+    expect($notices[0]['button_label'])->toBeNull()
+        ->and($notices[0]['button_url'])->toBeNull();
+});
+
+test('agent state includes notice button label and url when both are set', function () {
+    Notice::create([
+        'title' => 'Join',
+        'body' => 'Please join the group.',
+        'button_label' => 'Join Telegram group',
+        'button_url' => 'https://t.me/kemerbet_agents',
+        'created_by' => $this->admin->id,
+    ]);
+    Notice::create([
+        'body' => 'No action needed.',
+        'created_by' => $this->admin->id,
+    ]);
+
+    $response = $this->getJson("/api/agent/{$this->tokenValue}/state");
+
+    $response->assertOk();
+    $notices = collect($response->json('notices'));
+
+    $withButton = $notices->firstWhere('title', 'Join');
+    $plain = $notices->firstWhere('body', 'No action needed.');
+
+    expect($withButton['button_label'])->toBe('Join Telegram group')
+        ->and($withButton['button_url'])->toBe('https://t.me/kemerbet_agents');
+    expect($plain['button_label'])->toBeNull()
+        ->and($plain['button_url'])->toBeNull();
 });
 
 // 2. Hidden notices (scheduled, expired, off) are not included

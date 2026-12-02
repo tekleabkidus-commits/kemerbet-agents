@@ -107,6 +107,11 @@ describe('NoticesPage', () => {
             screen.getByPlaceholderText('What should agents know?'),
             'System maintenance tonight',
         );
+        await user.type(screen.getByPlaceholderText('Join Telegram group'), 'Join Telegram group');
+        await user.type(
+            screen.getByPlaceholderText('https://t.me/kemerbet_agents'),
+            'https://t.me/kemerbet_agents',
+        );
         await user.click(screen.getByText('Send push notification to agents'));
         await user.click(screen.getByText('Save'));
 
@@ -115,6 +120,10 @@ describe('NoticesPage', () => {
                 title: null,
                 body: 'System maintenance tonight',
                 priority: 'info',
+                audience: 'agent',
+                video_url: null,
+                button_label: 'Join Telegram group',
+                button_url: 'https://t.me/kemerbet_agents',
                 is_active: true,
                 starts_at: null,
                 ends_at: null,

@@ -37,6 +37,8 @@ export interface PlayerNotice {
   body: string;
   priority: 'urgent' | 'info';
   video_url: string | null;
+  button_label?: string | null;
+  button_url?: string | null;
 }
 
 export interface PublicAgentsResponse {

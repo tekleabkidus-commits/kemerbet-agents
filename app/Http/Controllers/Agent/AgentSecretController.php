@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Agent;
 use App\Models\Notice;
 use App\Models\PushSubscription;
+use App\Models\Setting;
 use App\Models\StatusEvent;
 use App\Rules\AllowedDuration;
 use App\Services\AgentMetricsService;
@@ -265,8 +266,8 @@ class AgentSecretController extends Controller
             return response()->json(['message' => 'Your account has been disabled.'], 422);
         }
 
-        $min = (int) (\App\Models\Setting::where('key', 'withdrawal_min')->value('value') ?? 200);
-        $maxCeiling = (int) (\App\Models\Setting::where('key', 'withdrawal_max_default')->value('value') ?? 10000);
+        $min = (int) (Setting::where('key', 'withdrawal_min')->value('value') ?? 200);
+        $maxCeiling = (int) (Setting::where('key', 'withdrawal_max_default')->value('value') ?? 10000);
 
         $validated = $request->validate([
             'accepts_withdrawals' => ['required', 'boolean'],
@@ -315,14 +316,16 @@ class AgentSecretController extends Controller
                 'withdrawal_max' => $agent->withdrawal_max !== null ? (float) $agent->withdrawal_max : null,
                 // Admin-managed, shown read-only to the agent.
                 'withdrawal_id' => $agent->withdrawal_id,
-                'global_min' => (int) (\App\Models\Setting::where('key', 'withdrawal_min')->value('value') ?? 200),
-                'global_max_default' => (int) (\App\Models\Setting::where('key', 'withdrawal_max_default')->value('value') ?? 10000),
+                'global_min' => (int) (Setting::where('key', 'withdrawal_min')->value('value') ?? 200),
+                'global_max_default' => (int) (Setting::where('key', 'withdrawal_max_default')->value('value') ?? 10000),
             ],
             'notices' => Notice::currentlyVisible(Notice::AUDIENCE_AGENT)->get()->map(fn (Notice $notice) => [
                 'id' => $notice->id,
                 'title' => $notice->title,
                 'body' => $notice->body,
                 'priority' => $notice->priority,
+                'button_label' => $notice->button_label,
+                'button_url' => $notice->button_url,
                 'created_at' => $notice->created_at->toIso8601String(),
             ])->values(),
         ];

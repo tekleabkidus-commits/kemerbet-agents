@@ -35,6 +35,8 @@ class Notice extends Model
         'priority',
         'audience',
         'video_url',
+        'button_label',
+        'button_url',
         'is_active',
         'starts_at',
         'ends_at',

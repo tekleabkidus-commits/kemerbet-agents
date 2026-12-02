@@ -6,6 +6,7 @@
   --green-dark:#078343;
   --gold:#f5c518;
   --gold-light:#ffd93d;
+  --green-glow:#22ff9a;
   --text:#ffffff;
   --text-muted:#8a98ac;
   --text-dim:#5d6b80;
@@ -909,6 +910,41 @@ html,body{
 .ag-notice.info .tag{color:var(--text-dim)}
 .ag-notice h4{font-size:.82rem;font-weight:800;margin:0 0 4px;letter-spacing:-.2px}
 .ag-notice p{font-size:.74rem;color:var(--text-muted);line-height:1.55;margin:0}
+
+/* Notice board — sits under the top bar. Ported from the approved mockup. */
+.nb-board{
+  background:linear-gradient(180deg,rgba(245,197,24,0.12) 0%,rgba(255,255,255,0.04) 42%);
+  border:1px solid rgba(245,197,24,0.42);
+  border-radius:18px;
+  padding:16px 14px 12px;
+  margin-bottom:16px;
+  box-shadow:0 0 0 1px rgba(245,197,24,0.08),0 16px 36px -18px rgba(245,197,24,0.45);
+}
+.nb-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.nb-head h2{margin:0;font-size:1.08rem;font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:8px;line-height:1.15}
+.nb-badge{flex-shrink:0;background:var(--gold);color:#1a1a2e;font-size:.66rem;font-weight:800;padding:5px 9px;border-radius:999px;letter-spacing:.4px;box-shadow:0 0 12px rgba(245,197,24,0.35)}
+.nb-hero{background:linear-gradient(135deg,rgba(245,197,24,0.18),rgba(0,168,107,0.08));border:1.5px solid rgba(245,197,24,0.55);border-radius:16px;padding:16px 15px 14px;animation:nbPulse 3.2s ease-in-out infinite}
+@keyframes nbPulse{
+  0%,100%{box-shadow:0 0 0 0 rgba(245,197,24,0.10),0 8px 24px -12px rgba(245,197,24,0.35)}
+  50%{box-shadow:0 0 0 3px rgba(245,197,24,0.22),0 0 28px rgba(245,197,24,0.22)}
+}
+@media (prefers-reduced-motion: reduce){
+  .nb-hero{animation:none;box-shadow:0 0 0 2px rgba(245,197,24,0.18)}
+}
+.nb-hero .tag{display:inline-flex;align-items:center;gap:6px;font-size:.68rem;font-weight:800;letter-spacing:1.3px;color:var(--gold);text-transform:uppercase;margin-bottom:8px}
+.nb-hero h3{margin:0 0 8px;font-size:1.22rem;font-weight:800;letter-spacing:-.4px;line-height:1.2;color:var(--text)}
+.nb-hero p{margin:0;font-size:.9rem;color:var(--text-muted);line-height:1.55;font-weight:500}
+.nb-btn{display:flex;width:100%;margin-top:16px;align-items:center;justify-content:center;gap:8px;padding:14px 16px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0f1d36;font-weight:800;font-size:.9rem;font-family:inherit;letter-spacing:.2px;box-shadow:0 4px 14px rgba(245,197,24,0.32);text-decoration:none;cursor:pointer}
+.nb-btn:active{transform:scale(.98)}
+.nb-btn.ghost{margin-top:10px;background:rgba(245,197,24,0.12);color:var(--gold);border:1px solid rgba(245,197,24,0.4);box-shadow:none;padding:10px 12px;font-size:.78rem}
+.nb-list{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.nb-compact{background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;padding:12px 13px}
+.nb-compact .tag{display:inline-flex;align-items:center;gap:6px;font-size:.6rem;font-weight:800;letter-spacing:1.2px;color:var(--text-dim);text-transform:uppercase;margin-bottom:5px}
+.nb-compact h3{margin:0;font-size:.86rem;font-weight:800;letter-spacing:-.2px;line-height:1.25}
+.nb-compact .snip{margin:4px 0 0;font-size:.74rem;color:var(--text-muted);line-height:1.45}
+.nb-chip{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:6px 10px;border-radius:999px;background:rgba(245,197,24,0.12);border:1px solid rgba(245,197,24,0.35);color:var(--gold);font-size:.68rem;font-weight:800;letter-spacing:.2px;text-decoration:none}
+.nb-toggle{display:block;width:100%;margin-top:8px;background:none;border:0;color:var(--gold);font-weight:800;font-size:.78rem;font-family:inherit;cursor:pointer;text-align:center;padding:10px 8px 4px;letter-spacing:.2px}
+.nb-toggle:active{opacity:.8}
 
 .tg{display:flex;align-items:center;gap:11px;background:rgba(42,150,222,.09);border:1px solid rgba(42,150,222,.35);border-radius:14px;padding:12px}
 .tg .ti{width:36px;height:36px;border-radius:50%;background:#2a96de;display:grid;place-items:center;font-size:15px;flex:0 0 auto}

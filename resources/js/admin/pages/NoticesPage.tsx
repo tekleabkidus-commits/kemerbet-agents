@@ -13,6 +13,8 @@ interface Notice {
     priority: 'urgent' | 'info';
     audience: 'agent' | 'player' | 'both';
     video_url: string | null;
+    button_label: string | null;
+    button_url: string | null;
     is_active: boolean;
     starts_at: string | null;
     ends_at: string | null;
@@ -119,6 +121,8 @@ export default function NoticesPage() {
     const [formPriority, setFormPriority] = useState<'urgent' | 'info'>('info');
     const [formAudience, setFormAudience] = useState<'agent' | 'player' | 'both'>('agent');
     const [formVideoUrl, setFormVideoUrl] = useState('');
+    const [formButtonLabel, setFormButtonLabel] = useState('');
+    const [formButtonUrl, setFormButtonUrl] = useState('');
     const [formActive, setFormActive] = useState(true);
     const [formStartsAt, setFormStartsAt] = useState('');
     const [formEndsAt, setFormEndsAt] = useState('');
@@ -151,6 +155,8 @@ export default function NoticesPage() {
         setFormPriority('info');
         setFormAudience('agent');
         setFormVideoUrl('');
+        setFormButtonLabel('');
+        setFormButtonUrl('');
         setFormActive(true);
         setFormStartsAt('');
         setFormEndsAt('');
@@ -166,6 +172,8 @@ export default function NoticesPage() {
         setFormPriority(notice.priority);
         setFormAudience(notice.audience ?? 'agent');
         setFormVideoUrl(notice.video_url ?? '');
+        setFormButtonLabel(notice.button_label ?? '');
+        setFormButtonUrl(notice.button_url ?? '');
         setFormActive(notice.is_active);
         setFormStartsAt(toDatetimeLocal(notice.starts_at));
         setFormEndsAt(toDatetimeLocal(notice.ends_at));
@@ -191,6 +199,8 @@ export default function NoticesPage() {
                 priority: formPriority,
                 audience: formAudience,
                 video_url: formVideoUrl.trim() || null,
+                button_label: formButtonLabel.trim() || null,
+                button_url: formButtonUrl.trim() || null,
                 is_active: formActive,
                 starts_at: fromDatetimeLocal(formStartsAt),
                 ends_at: fromDatetimeLocal(formEndsAt),
@@ -443,6 +453,36 @@ export default function NoticesPage() {
                             />
                         </div>
                     )}
+
+                    <div className="form-row">
+                        <label className="form-label">
+                            Button text <span className="hint">optional</span>
+                        </label>
+                        <input
+                            type="text"
+                            className="form-input"
+                            value={formButtonLabel}
+                            onChange={(e) => setFormButtonLabel(e.target.value)}
+                            maxLength={40}
+                            placeholder="Join Telegram group"
+                        />
+                    </div>
+
+                    <div className="form-row">
+                        <label className="form-label">
+                            Button link <span className="hint">optional</span>
+                        </label>
+                        <input
+                            type="url"
+                            className="form-input"
+                            value={formButtonUrl}
+                            onChange={(e) => setFormButtonUrl(e.target.value)}
+                            placeholder="https://t.me/kemerbet_agents"
+                        />
+                        <div className="form-help">
+                            Leave both blank if the notice has no action. Agents see a full-width button only when a label and a link are set.
+                        </div>
+                    </div>
 
                     <div className="form-row">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0' }}>

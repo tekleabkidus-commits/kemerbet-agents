@@ -234,6 +234,7 @@ export default function AgentApp({ token }: { token: string }) {
       )}
       {(pageState === 'live' || pageState === 'offline') && serverState && (
         <>
+          <AgentNoticeZone notices={serverState.notices ?? []} />
           <StatusZone
             state={serverState}
             onSelectDuration={serverState.status.is_live ? handleExtend : handleGoOnline}
@@ -248,7 +249,6 @@ export default function AgentApp({ token }: { token: string }) {
               onSave={handleUpdateWithdrawal}
             />
           )}
-          <AgentNoticeZone notices={serverState.notices ?? []} />
           <AlertsZone
             permission={permission}
             onEnable={() => Notification.requestPermission().then((p) => setPermission(p))}

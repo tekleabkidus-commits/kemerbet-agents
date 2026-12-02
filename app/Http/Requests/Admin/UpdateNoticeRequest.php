@@ -11,6 +11,29 @@ class UpdateNoticeRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $merge = [];
+
+        foreach (['button_label', 'button_url'] as $field) {
+            if (! $this->exists($field)) {
+                continue;
+            }
+
+            $value = $this->input($field);
+            if (! is_string($value)) {
+                continue;
+            }
+
+            $trimmed = trim($value);
+            $merge[$field] = $trimmed === '' ? null : $trimmed;
+        }
+
+        if ($merge !== []) {
+            $this->merge($merge);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -19,11 +42,23 @@ class UpdateNoticeRequest extends FormRequest
             'priority' => ['nullable', 'string', 'in:urgent,info'],
             'audience' => ['nullable', 'string', 'in:agent,player,both'],
             'video_url' => ['nullable', 'string', 'max:500', 'regex:/^$|^https?:\/\/(www\.)?(youtube\.com\/(watch\?v=|embed\/)|youtu\.be\/)[\w\-_]+|^https?:\/\/\S+\.(mp4|webm|mov)(\?\S*)?$|^https?:\/\/(iframe|player)\.mediadelivery\.net\/\S+$/i'],
+            'button_label' => ['nullable', 'string', 'max:40', 'required_with:button_url'],
+            'button_url' => ['nullable', 'string', 'max:500', 'url:http,https', 'required_with:button_label'],
             'is_active' => ['nullable', 'boolean'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => $this->filled('starts_at')
                 ? ['nullable', 'date', 'after:starts_at']
                 : ['nullable', 'date'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'button_label.required_with' => 'Button text is required when a button link is set.',
+            'button_label.max' => 'Button text must be 40 characters or fewer.',
+            'button_url.required_with' => 'A button link is required when button text is set.',
+            'button_url.url' => 'The button link must be an http or https URL.',
         ];
     }
 }

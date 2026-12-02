@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Admin;
 use App\Models\Agent;
+use App\Models\Notice;
 use App\Models\PaymentMethod;
 use App\Models\Setting;
 use App\Models\StatusEvent;
@@ -337,4 +339,38 @@ it('defaults onboarding_video_url to empty string when not set', function () {
 
     $response->assertOk()
         ->assertJsonPath('settings.onboarding_video_url', '');
+});
+
+it('includes button fields on player notices and hides agent-only notices', function () {
+    $admin = Admin::create([
+        'email' => 'kidus@kemerbet.com',
+        'password' => 'secret-password',
+        'name' => 'Kidus',
+    ]);
+
+    Notice::create([
+        'title' => 'Watch',
+        'body' => 'How to deposit',
+        'audience' => Notice::AUDIENCE_PLAYER,
+        'button_label' => 'Watch video',
+        'button_url' => 'https://example.com/watch',
+        'created_by' => $admin->id,
+    ]);
+
+    Notice::create([
+        'body' => 'Agents only',
+        'audience' => Notice::AUDIENCE_AGENT,
+        'button_label' => 'Secret',
+        'button_url' => 'https://example.com/secret',
+        'created_by' => $admin->id,
+    ]);
+
+    $response = $this->getJson(publicAgentsUrl());
+
+    $response->assertOk();
+    $notices = $response->json('notices');
+    expect($notices)->toHaveCount(1);
+    expect($notices[0]['title'])->toBe('Watch')
+        ->and($notices[0]['button_label'])->toBe('Watch video')
+        ->and($notices[0]['button_url'])->toBe('https://example.com/watch');
 });

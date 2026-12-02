@@ -1,6 +1,10 @@
 # Project State — Kemerbet Agents
 
-**Last updated:** 2026-05-01
+**Last updated:** 2026-12-02
+
+## Notice board (2026-12-02)
+
+Agent secret page notice board now sits directly under the top bar (above Your status) and matches the approved mockup: gold count badge, glowing hero card, compact cards, and a Show all expander when more than two notices are visible. Notices can carry an optional http(s) button (`button_label`, `button_url`); the admin create/edit modal edits both, and the public player payload plus embed render the same button. No read tracking.
 **Current phase:** Phase H — Admin Polish & Security (in progress)
 **Build progress:** Phase A–G functionally complete. Phase H near-complete — H1, H2, H3, EV1-3, Wave 2 shipped.
 
