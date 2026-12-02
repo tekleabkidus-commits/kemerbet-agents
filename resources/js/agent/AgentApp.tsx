@@ -211,7 +211,7 @@ export default function AgentApp({ token }: { token: string }) {
   }
 
   return (
-    <div className="wrap">
+    <div className="wrap o2">
       {(pageState === 'live' || pageState === 'offline') && serverState && (
         <TopBar
           displayNumber={serverState.agent.display_number}
@@ -227,13 +227,17 @@ export default function AgentApp({ token }: { token: string }) {
       {pageState === 'loading' && <LoadingSpinner />}
       {pageState === 'invalid' && <InvalidCard />}
       {pageState === 'disabled' && disabledAgent && (
-        <DisabledCard
-          displayNumber={disabledAgent.display_number}
-          telegramUsername={disabledAgent.telegram_username}
-        />
+        <>
+          <TopBar displayNumber={disabledAgent.display_number} isLive={false} />
+          <DisabledCard
+            displayNumber={disabledAgent.display_number}
+            telegramUsername={disabledAgent.telegram_username}
+          />
+        </>
       )}
       {(pageState === 'live' || pageState === 'offline') && serverState && (
         <>
+          {/* Notice UI stays in this one component so the popup PR can replace it without touching the dashboard. */}
           <AgentNoticeZone notices={serverState.notices ?? []} />
           <StatusZone
             state={serverState}
