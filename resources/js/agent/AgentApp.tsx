@@ -9,6 +9,7 @@ import DisabledCard from './components/DisabledCard';
 import StatusZone from './components/StatusZone';
 import WithdrawalSettings from './components/WithdrawalSettings';
 import AgentNoticePopup from './components/AgentNoticePopup';
+import NoticeBoard from './components/NoticeBoard';
 import AlertsZone from './components/AlertsZone';
 import Toast from './components/Toast';
 import BottomSheetModal from './components/BottomSheetModal';
@@ -40,6 +41,16 @@ export default function AgentApp({ token }: { token: string }) {
     if (serverState) return serverState.status.is_live ? 'live' : 'offline';
     return 'loading';
   }, [loading, invalid, disabledAgent, serverState]);
+
+  const boardNotices = useMemo(
+    () => (serverState?.notices ?? []).filter((notice) => notice.agent_display_mode === 'board'),
+    [serverState?.notices],
+  );
+  // Notices from an older API keep their existing popup presentation.
+  const popupNotices = useMemo(
+    () => (serverState?.notices ?? []).filter((notice) => notice.agent_display_mode !== 'board'),
+    [serverState?.notices],
+  );
 
   // --- Initial fetch ---
   useEffect(() => {
@@ -217,7 +228,7 @@ export default function AgentApp({ token }: { token: string }) {
         <TopBar
           displayNumber={serverState.agent.display_number}
           isLive={serverState.status.is_live}
-          noticeCount={serverState.notices?.length ?? 0}
+          noticeCount={popupNotices.length}
           onNoticesClick={() => setNoticeSignal((value) => value + 1)}
           showBellAlert={permission === 'default'}
           onBellClick={
@@ -240,6 +251,7 @@ export default function AgentApp({ token }: { token: string }) {
       )}
       {(pageState === 'live' || pageState === 'offline') && serverState && (
         <>
+          <NoticeBoard notices={boardNotices} />
           <StatusZone
             state={serverState}
             onSelectDuration={serverState.status.is_live ? handleExtend : handleGoOnline}
@@ -264,7 +276,9 @@ export default function AgentApp({ token }: { token: string }) {
           </div>
         </>
       )}
-      <AgentNoticePopup notices={serverState?.notices ?? []} openSignal={noticeSignal} />
+      {popupNotices.length > 0 && (
+        <AgentNoticePopup notices={popupNotices} openSignal={noticeSignal} />
+      )}
       <BottomSheetModal
         open={offlineModalOpen}
         onClose={() => setOfflineModalOpen(false)}

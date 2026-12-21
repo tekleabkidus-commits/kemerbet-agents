@@ -23,6 +23,7 @@ class CreateNoticeRequest extends FormRequest
             'body' => ['required', 'string', 'max:5000'],
             'priority' => ['nullable', 'string', 'in:urgent,info'],
             'audience' => ['nullable', 'string', 'in:agent,player,both'],
+            'agent_display_mode' => ['sometimes', 'required', 'string', 'in:board,popup'],
             'video_url' => ['nullable', 'string', 'max:500', 'regex:/^$|^https?:\/\/(www\.)?(youtube\.com\/(watch\?v=|embed\/)|youtu\.be\/)[\w\-_]+|^https?:\/\/\S+\.(mp4|webm|mov)(\?\S*)?$|^https?:\/\/(iframe|player)\.mediadelivery\.net\/\S+$/i'],
             'button_label' => ['nullable', 'string', 'max:40', 'required_with:button_url'],
             'button_url' => ['nullable', 'string', 'max:500', 'url:http,https', 'required_with:button_label'],

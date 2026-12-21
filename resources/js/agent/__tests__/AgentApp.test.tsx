@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AgentApp from '../AgentApp';
 import { extend, fetchState, goOffline, goOnline } from '../api';
@@ -238,6 +238,111 @@ describe('Agent dashboard', () => {
     await user.click(buttonNamed('Go online for 120 min'));
     await waitFor(() => expect(goOnline).toHaveBeenCalledWith(TOKEN, 120));
     expect(extend).not.toHaveBeenCalled();
+  });
+
+  it('keeps board notices above the existing controls when going offline and online', async () => {
+    const user = userEvent.setup();
+    const notices: NoticeItem[] = [{ ...notice(), agent_display_mode: 'board' }];
+    vi.mocked(fetchState).mockResolvedValue(makeState({ notices }));
+    vi.mocked(goOffline).mockResolvedValue(makeState({
+      notices,
+      status: { is_live: false, live_until: null, total_duration_minutes: null },
+    }));
+    vi.mocked(goOnline).mockResolvedValue(makeState({ notices }));
+
+    render(<AgentApp token={TOKEN} />);
+
+    const board = await screen.findByRole('region', { name: 'Agent notice board' });
+    expect(within(board).getByText('Join the agents Telegram group')).toBeInTheDocument();
+    expect(board.compareDocumentPosition(screen.getByText('VISIBLE TO PLAYERS')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Notices,/ })).not.toBeInTheDocument();
+
+    await user.click(buttonNamed('Go offline'));
+    await user.click(buttonNamed('Yes, go offline'));
+    expect(await screen.findByText('YOU ARE OFFLINE')).toBeInTheDocument();
+    expect(board).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(buttonNamed('Go online for 120 min'));
+    expect(await screen.findByText('VISIBLE TO PLAYERS')).toBeInTheDocument();
+    expect(board).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Notices,/ })).not.toBeInTheDocument();
+  });
+
+  it('opens only popup notices automatically and from the existing notice icon', async () => {
+    const user = userEvent.setup();
+    const boardNotice: NoticeItem = { ...notice(), id: 2, title: 'Attached agent reminder', agent_display_mode: 'board' };
+    vi.mocked(fetchState).mockResolvedValue(makeState({ notices: [boardNotice, notice()] }));
+
+    render(<AgentApp token={TOKEN} />);
+
+    const popup = await screen.findByRole('dialog');
+    expect(within(popup).getByText('Join the agents Telegram group')).toBeInTheDocument();
+    expect(within(popup).queryByText('Attached agent reminder')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Agent notice board' })).toHaveTextContent('Attached agent reminder');
+    expect(screen.getByRole('button', { name: 'Notices, 1' })).toBeInTheDocument();
+
+    await user.click(within(popup).getByRole('button', { name: 'OK, got it' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Notices, 1' }));
+    const reopened = screen.getByRole('dialog');
+    expect(within(reopened).getByText('Join the agents Telegram group')).toBeInTheDocument();
+    expect(within(reopened).queryByText('Attached agent reminder')).not.toBeInTheDocument();
+    expect(within(reopened).queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+  });
+
+  it('releases the popup scroll lock when a notice is changed to a board during refresh', async () => {
+    vi.mocked(fetchState).mockResolvedValueOnce(makeState({ notices: [notice()] }));
+    render(<AgentApp token={TOKEN} />);
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+    vi.mocked(fetchState).mockResolvedValue(makeState({
+      notices: [{ ...notice(), agent_display_mode: 'board' }],
+    }));
+    fireEvent.focus(window);
+
+    expect(await screen.findByRole('region', { name: 'Agent notice board' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.body.style.overflow).not.toBe('hidden');
+    expect(screen.queryByRole('button', { name: /^Notices,/ })).not.toBeInTheDocument();
+  });
+
+  it('releases the popup scroll lock after conversion when a dismissed popup remains', async () => {
+    const user = userEvent.setup();
+    const convertedNotice = notice();
+    const dismissedPopup = { ...notice(), id: 2, title: 'Previously acknowledged reminder' };
+    vi.mocked(fetchState).mockResolvedValue(makeState({ notices: [dismissedPopup] }));
+    render(<AgentApp token={TOKEN} />);
+
+    await user.click(await screen.findByRole('button', { name: 'OK, got it' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    vi.mocked(fetchState).mockResolvedValue(makeState({ notices: [convertedNotice, dismissedPopup] }));
+    fireEvent.focus(window);
+    const popup = await screen.findByRole('dialog');
+    expect(within(popup).getByText(convertedNotice.title!)).toBeInTheDocument();
+    expect(within(popup).queryByText(dismissedPopup.title)).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    vi.mocked(fetchState).mockResolvedValue(makeState({
+      notices: [{ ...convertedNotice, agent_display_mode: 'board' }, dismissedPopup],
+    }));
+    fireEvent.focus(window);
+
+    expect(await screen.findByRole('region', { name: 'Agent notice board' })).toHaveTextContent(convertedNotice.title!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.body.style.overflow).not.toBe('hidden');
+
+    await user.click(screen.getByRole('button', { name: 'Notices, 1' }));
+    const reopened = screen.getByRole('dialog');
+    expect(within(reopened).getByText(dismissedPopup.title)).toBeInTheDocument();
+    expect(within(reopened).queryByText(convertedNotice.title!)).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+    await user.click(within(reopened).getByRole('button', { name: 'OK, got it' }));
+    expect(document.body.style.overflow).not.toBe('hidden');
   });
 
   it('hides 120 minutes after the 11 PM cutoff and still extends by resetting', async () => {

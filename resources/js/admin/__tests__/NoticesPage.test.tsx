@@ -18,6 +18,7 @@ import api from '@/api';
 
 const mockedGet = vi.mocked(api.get);
 const mockedPost = vi.mocked(api.post);
+const mockedPut = vi.mocked(api.put);
 
 // --- Mock data ---
 
@@ -102,6 +103,10 @@ describe('NoticesPage', () => {
 
         await user.click(screen.getByText('+ New Notice'));
         expect(screen.getByText('New Notice')).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Agent display' })).toHaveValue('board');
+        expect(screen.getByText('Notice board preview')).toBeInTheDocument();
+        expect(screen.queryByText('Agent popup settings')).not.toBeInTheDocument();
+        expect(screen.queryByText('OK, got it')).not.toBeInTheDocument();
 
         await user.type(
             screen.getByRole('textbox', { name: 'Message' }),
@@ -121,6 +126,7 @@ describe('NoticesPage', () => {
                 body: 'System maintenance tonight',
                 priority: 'info',
                 audience: 'agent',
+                agent_display_mode: 'board',
                 video_url: null,
                 button_label: 'Join Telegram group',
                 button_url: 'https://t.me/kemerbet_agents',
@@ -135,5 +141,113 @@ describe('NoticesPage', () => {
                 send_push: true,
             });
         });
+    });
+
+    it('lets an admin choose an agent popup for a notice shared with players', async () => {
+        setupMocks();
+        mockedPost.mockResolvedValue({ data: { data: { ...mockNotices[0], id: 3 } } });
+        const user = userEvent.setup();
+        renderPage();
+        await screen.findByText('Payout change');
+
+        await user.click(screen.getByText('+ New Notice'));
+        await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Shared announcement');
+        await user.selectOptions(screen.getByRole('combobox', { name: /Audience/ }), 'both');
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Agent display' }), 'popup');
+
+        expect(screen.getByText(/Players always see a notice board above the how-to video/)).toBeInTheDocument();
+        expect(screen.getByText('Agent popup settings')).toBeInTheDocument();
+        expect(screen.getByText('Agent popup preview')).toBeInTheDocument();
+        expect(screen.getByText('OK, got it')).toBeInTheDocument();
+
+        await user.click(screen.getByText('Save'));
+        await waitFor(() => expect(mockedPost).toHaveBeenCalledWith('/api/admin/notices', expect.objectContaining({
+            audience: 'both',
+            agent_display_mode: 'popup',
+            body: 'Shared announcement',
+        })));
+    });
+
+    it('shows players a board preview even when the retained agent mode is popup', async () => {
+        setupMocks();
+        mockedPost.mockResolvedValue({ data: { data: { ...mockNotices[0], id: 3 } } });
+        const user = userEvent.setup();
+        renderPage();
+        await screen.findByText('Payout change');
+
+        await user.click(screen.getByText('+ New Notice'));
+        await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Player announcement');
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Agent display' }), 'popup');
+        await user.selectOptions(screen.getByRole('combobox', { name: /Audience/ }), 'player');
+
+        expect(screen.queryByRole('combobox', { name: 'Agent display' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Agent popup settings')).not.toBeInTheDocument();
+        expect(screen.queryByText('Agent popup preview')).not.toBeInTheDocument();
+        expect(screen.queryByText('OK, got it')).not.toBeInTheDocument();
+        expect(screen.getByText('Notice board preview')).toBeInTheDocument();
+        expect(screen.getByText(/The popup option applies only to agents/)).toBeInTheDocument();
+
+        await user.click(screen.getByText('Save'));
+        await waitFor(() => expect(mockedPost).toHaveBeenCalledWith('/api/admin/notices', expect.objectContaining({
+            audience: 'player',
+            body: 'Player announcement',
+        })));
+    });
+
+    it.each([
+        ['board', 'board'],
+        ['popup', 'popup'],
+        [undefined, 'popup'],
+    ])('preserves an existing %s agent display mode when editing', async (storedMode, expectedMode) => {
+        mockedGet.mockResolvedValue({ data: { data: [{ ...mockNotices[0], agent_display_mode: storedMode }] } });
+        mockedPut.mockResolvedValue({ data: { data: mockNotices[0] } });
+        const user = userEvent.setup();
+        renderPage();
+        await screen.findByText('Payout change');
+
+        await user.click(screen.getByTitle('Edit'));
+        expect(screen.getByRole('combobox', { name: 'Agent display' })).toHaveValue(expectedMode);
+        if (expectedMode === 'board') {
+            expect(screen.queryByText('Agent popup settings')).not.toBeInTheDocument();
+        } else {
+            expect(screen.getByText('Agent popup settings')).toBeInTheDocument();
+        }
+        await user.click(screen.getByText('Save'));
+
+        await waitFor(() => expect(mockedPut).toHaveBeenCalledWith('/api/admin/notices/1', expect.objectContaining({
+            agent_display_mode: expectedMode,
+        })));
+    });
+
+    it('switches an existing popup notice to a board without changing its popup options', async () => {
+        mockedGet.mockResolvedValue({ data: { data: [{
+            ...mockNotices[0],
+            agent_display_mode: 'popup',
+            popup_min_width: 620,
+            popup_min_height: 700,
+            popup_border_radius: 16,
+            popup_overlay: false,
+            popup_dont_show_again: true,
+        }] } });
+        mockedPut.mockResolvedValue({ data: { data: mockNotices[0] } });
+        const user = userEvent.setup();
+        renderPage();
+        await screen.findByText('Payout change');
+
+        await user.click(screen.getByTitle('Edit'));
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Agent display' }), 'board');
+        expect(screen.queryByText('Agent popup settings')).not.toBeInTheDocument();
+        expect(screen.queryByText('OK, got it')).not.toBeInTheDocument();
+        expect(screen.getByText('Notice board preview')).toBeInTheDocument();
+        await user.click(screen.getByText('Save'));
+
+        await waitFor(() => expect(mockedPut).toHaveBeenCalledWith('/api/admin/notices/1', expect.objectContaining({
+            agent_display_mode: 'board',
+            popup_min_width: 620,
+            popup_min_height: 700,
+            popup_border_radius: 16,
+            popup_overlay: false,
+            popup_dont_show_again: true,
+        })));
     });
 });

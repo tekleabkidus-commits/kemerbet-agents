@@ -46,7 +46,8 @@ test('agent state includes currently visible notices', function () {
     expect($notices[0]['id'])->toBe($notice->id)
         ->and($notices[0]['title'])->toBe('Heads up')
         ->and($notices[0]['body'])->toBe('New payout schedule this weekend.')
-        ->and($notices[0]['priority'])->toBe('urgent');
+        ->and($notices[0]['priority'])->toBe('urgent')
+        ->and($notices[0]['agent_display_mode'])->toBe('popup');
     expect($notices[0])->toHaveKey('created_at');
     expect($notices[0]['button_label'])->toBeNull()
         ->and($notices[0]['button_url'])->toBeNull()
@@ -56,6 +57,33 @@ test('agent state includes currently visible notices', function () {
         ->and($notices[0]['popup_overlay'])->toBeTrue()
         ->and($notices[0]['popup_dont_show_again'])->toBeFalse();
     expect($notices[0])->toHaveKey('updated_at');
+});
+
+test('agent state exposes the chosen display mode without including player-only notices', function () {
+    $board = Notice::create([
+        'body' => 'Shared inline announcement',
+        'audience' => 'both',
+        'agent_display_mode' => 'board',
+        'created_by' => $this->admin->id,
+    ]);
+    $popup = Notice::create([
+        'body' => 'Agent popup announcement',
+        'agent_display_mode' => 'popup',
+        'created_by' => $this->admin->id,
+    ]);
+    Notice::create([
+        'body' => 'Player announcement',
+        'audience' => 'player',
+        'agent_display_mode' => 'popup',
+        'created_by' => $this->admin->id,
+    ]);
+
+    $response = $this->getJson("/api/agent/{$this->tokenValue}/state")->assertOk();
+    $notices = collect($response->json('notices'))->keyBy('id');
+
+    expect($notices)->toHaveCount(2)
+        ->and($notices[$board->id]['agent_display_mode'])->toBe('board')
+        ->and($notices[$popup->id]['agent_display_mode'])->toBe('popup');
 });
 
 test('agent state includes notice button label and url when both are set', function () {

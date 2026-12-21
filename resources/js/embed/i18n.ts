@@ -72,6 +72,9 @@ export interface Translations {
   howto_wd_title: string;
   results_id_label: string;
   results_id_copied: string;
+  notice_board: string;
+  notice_read_more: string;
+  notice_show_less: string;
   // --- Pair rule ---
   agents_online_plain: string;
   pair_loading: string;
@@ -155,6 +158,9 @@ export const I18N: Record<Lang, Translations> = {
     howto_wd_title: 'እንዴት ገንዘብ ማውጣት እንደሚቻል',
     results_id_label: 'የመውጫ መለያ',
     results_id_copied: 'መለያው ተቀድቷል:',
+    notice_board: 'ማስታወቂያ',
+    notice_read_more: 'ተጨማሪ ያንብቡ',
+    notice_show_less: 'አሳጥር',
     agents_online_plain: 'ኤጀንቶች ኦንላይን ናቸው',
     pair_loading: 'ኤጀንቶችዎን በመፈለግ ላይ…',
     pair_error: 'ኤጀንቶችን መጫን አልተቻለም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።',
@@ -235,6 +241,9 @@ export const I18N: Record<Lang, Translations> = {
     howto_wd_title: 'How to withdraw',
     results_id_label: 'Withdrawal ID',
     results_id_copied: 'ID copied:',
+    notice_board: 'Notice board',
+    notice_read_more: 'Read more',
+    notice_show_less: 'Show less',
     agents_online_plain: 'Agents online',
     pair_loading: 'Finding your agents…',
     pair_error: 'Couldn’t load your agents. Check your connection and try again.',

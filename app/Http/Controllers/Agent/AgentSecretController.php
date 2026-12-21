@@ -324,6 +324,7 @@ class AgentSecretController extends Controller
                 'title' => $notice->title,
                 'body' => $notice->body,
                 'priority' => $notice->priority,
+                'agent_display_mode' => $notice->agent_display_mode,
                 'button_label' => $notice->button_label,
                 'button_url' => $notice->button_url,
                 'popup_min_width' => (int) $notice->popup_min_width,

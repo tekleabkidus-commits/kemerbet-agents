@@ -621,6 +621,17 @@ html,body{
   background:var(--gold);
 }
 
+/* Inline notices only; the dashboard and popup retain their existing styles. */
+.notice-board .notice-slide{align-items:flex-start}
+.notice-board .notif-text{overflow-wrap:anywhere}
+.notice-board .notice-board-body p{margin:0}
+.notice-board .notice-board-plain{white-space:pre-wrap}
+.notice-board .nb-rich{font-size:inherit;line-height:inherit}
+.notice-board .nb-rich p + p{margin-top:6px}
+.notice-board .notice-board-excerpt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.notice-board .notice-board-more{display:block;border:0;background:none;padding:6px 0 0;color:var(--gold);font-family:inherit;font-size:.72rem;font-weight:700;cursor:pointer}
+.notice-board .notice-board-action{display:inline-block;margin-top:7px;color:var(--gold);font-size:.75rem;font-weight:700;text-decoration:underline}
+
 /* ACTIVITY */
 .activity{
   background:var(--card-bg);
