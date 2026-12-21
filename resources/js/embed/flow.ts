@@ -154,6 +154,50 @@ function videoBoxHtml(title: string, sub: string, url: string): string {
     </div>`;
 }
 
+const playerNoticeMarkup = new WeakMap<Element, string>();
+
+/** Refresh only notice boards so polling never resets a player's form. */
+function renderPlayerNoticeBoards(shadow: ShadowRoot, data: PublicAgentsResponse): void {
+  const t = I18N[getLang()];
+  const markup = (data.notices ?? []).map((notice) => {
+    const body = noticeBodyHtml(notice.body);
+    const text = new DOMParser()
+      .parseFromString(body.replace(/<\/(?:p|li)>|<br\s*\/?>/gi, ' '), 'text/html')
+      .body.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const characters = Array.from(text);
+    const isLong = characters.length > 180;
+    const preview = characters.slice(0, 180).join('') + (isLong ? '…' : '');
+    const video = notice.video_url ?? '';
+    const playable = youTubeId(video) !== null
+      || /\.(mp4|webm|mov)(\?|#|$)/i.test(video)
+      || /(?:iframe|player)\.mediadelivery\.net\//i.test(video);
+    const media = playable ? videoBoxHtml(t.withdraw_howto, '', video) : '';
+    const action = noticeButtonHtml(notice.button_label, notice.button_url);
+    const content = isLong || media
+      ? `<details class="nb-details">
+          <summary><span class="nb-snippet">${esc(preview)}</span><span class="nb-more nb-open-label">${t.notice_read_more}</span><span class="nb-more nb-close-label">${t.notice_show_less}</span></summary>
+          ${body}${media}${action}
+        </details>`
+      : body + action;
+    return `<article class="notice player-notice-board" data-notice-id="${notice.id}" aria-label="${esc(t.notice_board)}">
+      <div class="nb-tag">${notice.priority === 'urgent' ? '\uD83D\uDCE3' : '\uD83D\uDCCC'} ${esc(notice.title || t.notice_board)}</div>
+      ${content}
+    </article>`;
+  }).join('');
+
+  shadow.querySelectorAll('[data-player-notices]').forEach((container) => {
+    if (playerNoticeMarkup.get(container) === markup) return;
+    const expanded = new Set(Array.from(container.querySelectorAll('details[open]'))
+      .map((details) => details.closest('[data-notice-id]')?.getAttribute('data-notice-id')));
+    container.innerHTML = markup;
+    container.querySelectorAll<HTMLDetailsElement>('details').forEach((details) => {
+      details.open = expanded.has(details.closest('[data-notice-id]')?.getAttribute('data-notice-id'));
+    });
+    playerNoticeMarkup.set(container, markup);
+  });
+  wireVideoBoxes(shadow);
+}
+
 // ---- toast -----------------------------------------------------------------
 
 function toast(shadow: ShadowRoot, html: string): void {
@@ -181,7 +225,7 @@ export function renderHomeExtras(deps: FlowDeps): void {
   // MASTER SWITCH — withdrawals disabled: the widget behaves like the classic
   // deposit-only embed. No intent chooser; the player lands directly on the
   // agent list (deposit screen) with its back button hidden. Player notices
-  // render at the top of that screen instead of the (unreachable) home.
+  // remain visible on both the questionnaire and the agent list.
   const withdrawalsOn = data.settings.withdrawals_enabled !== false;
   const depBack = shadow.querySelector('#screenDeposit .backrow') as HTMLElement | null;
   if (!withdrawalsOn) {
@@ -219,12 +263,8 @@ export function renderHomeExtras(deps: FlowDeps): void {
     });
   }
 
-  // Player notice board (admin-managed, audience=player/both)
-  const noticeWrap = shadow.getElementById('noticeWrap');
-  const noticeWrapDep = shadow.getElementById('noticeWrapDep');
-  const noticeTarget = withdrawalsOn ? noticeWrap : noticeWrapDep;
-  const noticeOther = withdrawalsOn ? noticeWrapDep : noticeWrap;
-  if (noticeOther) noticeOther.innerHTML = '';
+  // Player notices are always inline, including direct deposit/withdrawal entry.
+  renderPlayerNoticeBoards(shadow, data);
   // Deposit how-to on the deposit agent list screen.
   const depHowtoWrap = shadow.getElementById('depHowtoWrap');
   if (depHowtoWrap) {
@@ -248,31 +288,6 @@ export function renderHomeExtras(deps: FlowDeps): void {
     }
   }
 
-  if (noticeTarget) {
-    const notices = data.notices ?? [];
-    if (notices.length === 0) {
-      noticeTarget.innerHTML = '';
-    } else {
-      noticeTarget.innerHTML = notices
-        .map((n) => {
-          const playable = n.video_url
-            ? (youTubeId(n.video_url) !== null || /\.(mp4|webm|mov)(\?|#|$)/i.test(n.video_url))
-            : false;
-          const videoHtml = playable
-            ? `<div class="videobox nb-video" data-video="${esc(n.video_url ?? '')}"><div class="vplay">\u25B6</div><b>${t.withdraw_howto}</b></div>`
-            : '';
-          const buttonHtml = noticeButtonHtml(n.button_label, n.button_url);
-          return `
-            <div class="notice">
-              <div class="nb-tag">${n.priority === 'urgent' ? '\uD83D\uDCE3' : '\uD83D\uDCCC'} ${esc(n.title || '')}</div>
-              ${noticeBodyHtml(n.body)}
-              ${videoHtml}
-              ${buttonHtml}
-            </div>`;
-        })
-        .join('');
-    }
-  }
   const recentsWrap = shadow.getElementById('recentsWrap');
   if (recentsWrap) {
     if (data.settings.recents_enabled && !isPairMode(data)) {
@@ -395,6 +410,7 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
   const depHowto = data.settings.deposit_howto_video_url || '';
   wrap.innerHTML = `
     <div class="backrow" id="depAskBack"><button class="backbtn" data-nav="home">\u2190</button><h2>${t.intent_deposit}</h2></div>
+    <div data-player-notices></div>
     ${depHowto ? videoBoxHtml(t.howto_dep_title, '', depHowto) : ''}
     <div class="payout">
       <div class="payout-title">${t.depask_title}</div>
@@ -412,6 +428,7 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
     <button class="bigcta" id="depGo" disabled>${t.depask_see_agents}</button>
   `;
 
+  renderPlayerNoticeBoards(shadow, data);
   const amt = shadow.getElementById('depAmtInput') as HTMLInputElement | null;
   const pid = shadow.getElementById('depPidInput') as HTMLInputElement | null;
   const go = shadow.getElementById('depGo') as HTMLButtonElement | null;
@@ -624,6 +641,7 @@ export function renderAmountScreen(deps: FlowDeps): void {
 
   wrap.innerHTML = `
     <div class="backrow"><button class="backbtn" data-nav="home">\u2190</button><h2>${t.withdraw_title}</h2></div>
+    <div data-player-notices></div>
     ${howto ? videoBoxHtml(t.howto_wd_title, t.withdraw_howto_sub, howto) : ''}
     ${payoutHtml}
     <div class="amount-wrap">
@@ -639,6 +657,7 @@ export function renderAmountScreen(deps: FlowDeps): void {
     <button class="ownagent" id="ownAgentBtn"><span class="ow">${t.withdraw_own_agent}<small>${t.withdraw_own_agent_desc}</small></span><span>\u2192</span></button>
   `;
 
+  renderPlayerNoticeBoards(shadow, data);
   const input = shadow.getElementById('amtInput') as HTMLInputElement | null;
   const hint = shadow.getElementById('amtHint');
   const go = shadow.getElementById('amtGo') as HTMLButtonElement | null;
@@ -924,6 +943,7 @@ function paintResults(
   const wHowto = data.settings.withdrawal_howto_video_url || '';
   wrap.innerHTML = `
     <div class="backrow"><button class="backbtn" data-nav="amount">\u2190</button><h2>${t.results_title}</h2></div>
+    <div data-player-notices></div>
     ${wHowto ? videoBoxHtml(t.howto_wd_title, '', wHowto) : ''}
     <div class="res-head">
       <div><small>${t.results_withdrawing}</small><b>${fmt(amount)} ETB</b></div>
@@ -934,6 +954,7 @@ function paintResults(
     <div class="agent-grid" id="resList">${listHtml}</div>
   `;
 
+  renderPlayerNoticeBoards(shadow, data);
   // wiring
   shadow.querySelectorAll('#screenResults [data-nav="amount"]').forEach((b) =>
     b.addEventListener('click', () => showScreen(shadow, 'amount')),
@@ -1008,8 +1029,12 @@ export function handleRecentContact(deps: FlowDeps, agentId: number): void {
 
 // ---- video boxes -----------------------------------------------------------
 
+const wiredVideoBoxes = new WeakSet<Element>();
+
 export function wireVideoBoxes(shadow: ShadowRoot): void {
   shadow.querySelectorAll('.videobox').forEach((box) => {
+    if (wiredVideoBoxes.has(box)) return;
+    wiredVideoBoxes.add(box);
     box.addEventListener('click', () => {
       const url = (box as HTMLElement).dataset.video || '';
       if (!url || box.querySelector('iframe, video')) return;

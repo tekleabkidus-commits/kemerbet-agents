@@ -1,6 +1,18 @@
 # Project State — Kemerbet Agents
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-21
+
+## Inline player notices and agent display choice (2026-12-21)
+
+Player notices now appear as compact boards above the existing how-to video on the direct deposit questionnaire, deposit agent list, withdrawal form, and withdrawal results. The existing home board remains. Long messages expand inline; player notices never open a notice popup. Polling refreshes only the notice containers, preserving entered amounts, account details, focus, and expanded notices. English and Amharic labels follow the existing language selector.
+
+The notice editor adds **Agent display: Notice board / Popup** for the Agent and Both audiences. This choice affects agents only; Player and Both audiences always show an inline board to players. New notices default to a board. The additive `agent_display_mode` migration preserves existing agent notices as popups, and editing a notice without changing its mode preserves its saved choice and popup settings.
+
+Agent boards reuse the existing notice-card styling above the status controls, with manual navigation and inline expansion. Popup notices retain their existing design and dismissal behavior. The header notice icon opens only popup notices, and switching an open popup to a board releases its scroll lock.
+
+All style additions are scoped to notices or their editor preview. The surrounding forms, agent cards, status controls, payment flow, and withdrawal navigation are unchanged. The committed embed bundle is rebuilt from the updated source.
+
+Validation: all 83 frontend tests pass across 13 files (`npm test -- --maxWorkers=1 --testTimeout=30000`; the longer test timeout accommodates this execution environment). The 27 focused admin/agent notice tests pass with 180 assertions on an isolated PostgreSQL 17 database. The production build, PHP syntax checks, and scoped Pint checks pass. TypeScript checking still reports the same five pre-existing errors reproduced on unmodified `35650f6`; this update does not expand scope to those unrelated errors.
 
 ## Agent dashboard cards (2026-12-02)
 
@@ -87,7 +99,7 @@ The agent secret page opens a gold popup when a notice is new or edited. Dismiss
 
 ---
 
-## Test counts (current)
+## Previously recorded Phase H test counts
 
 - Backend: 309 (1006 assertions)
 - Frontend: 30 across 6 test files

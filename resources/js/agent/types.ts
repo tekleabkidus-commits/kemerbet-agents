@@ -30,6 +30,7 @@ export interface NoticeItem {
   title: string | null;
   body: string;
   priority: 'urgent' | 'info';
+  agent_display_mode?: 'board' | 'popup';
   button_label?: string | null;
   button_url?: string | null;
   popup_min_width?: number;

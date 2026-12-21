@@ -385,7 +385,7 @@ function buildShellHTML(lang: Lang): string {
         </div>
 
         <!-- player notice board (admin-managed) -->
-        <div id="noticeWrap"></div>
+        <div id="noticeWrap" data-player-notices></div>
         <div id="howtoWrap"></div>
 
         <!-- intent choice -->
@@ -416,7 +416,7 @@ function buildShellHTML(lang: Lang): string {
       <div class="screen" id="screenDeposit">
         <div class="backrow"><button class="backbtn" data-nav="home">\u2190</button><h2>${t.intent_deposit}</h2></div>
 
-        <div id="noticeWrapDep"></div>
+        <div id="noticeWrapDep" data-player-notices></div>
         <div id="depHowtoWrap"></div>
         <div id="videoWrap"></div>
 

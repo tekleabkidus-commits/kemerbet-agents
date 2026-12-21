@@ -49,6 +49,7 @@ class NoticeController extends Controller
             'body' => $body,
             'priority' => $validated['priority'] ?? Notice::PRIORITY_INFO,
             'audience' => $validated['audience'] ?? Notice::AUDIENCE_AGENT,
+            'agent_display_mode' => $validated['agent_display_mode'] ?? Notice::AGENT_DISPLAY_BOARD,
             'video_url' => $validated['video_url'] ?? null,
             'button_label' => $validated['button_label'] ?? null,
             'button_url' => $validated['button_url'] ?? null,

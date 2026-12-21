@@ -8,6 +8,7 @@ use App\Models\PushSubscription;
 use App\Services\NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Minishlink\WebPush\MessageSentReport;
@@ -42,6 +43,7 @@ test('admin can create a notice with defaults', function () {
     $response->assertStatus(201);
     expect($response->json('data.body'))->toBe('Payout schedule changed for the weekend.');
     expect($response->json('data.priority'))->toBe('info');
+    expect($response->json('data.agent_display_mode'))->toBe('board');
     expect($response->json('data.is_active'))->toBeTrue();
     expect($response->json('data.status'))->toBe('active');
 
@@ -49,6 +51,93 @@ test('admin can create a notice with defaults', function () {
         'body' => 'Payout schedule changed for the weekend.',
         'created_by' => $this->admin->id,
     ]);
+});
+
+test('admin can choose either agent notice presentation', function (string $mode) {
+    $response = $this->actingAs($this->admin)
+        ->postJson('/api/admin/notices', noticeAttributes([
+            'audience' => 'both',
+            'agent_display_mode' => $mode,
+        ]));
+
+    $response->assertCreated()
+        ->assertJsonPath('data.audience', 'both')
+        ->assertJsonPath('data.agent_display_mode', $mode);
+
+    $this->assertDatabaseHas('notices', [
+        'id' => $response->json('data.id'),
+        'agent_display_mode' => $mode,
+    ]);
+})->with(['board', 'popup']);
+
+test('invalid agent display modes cannot be created or replace a saved mode', function () {
+    $notice = Notice::create(noticeAttributes([
+        'created_by' => $this->admin->id,
+        'agent_display_mode' => 'board',
+    ]));
+
+    foreach (['modal', '', null] as $invalid) {
+        $this->actingAs($this->admin)
+            ->postJson('/api/admin/notices', noticeAttributes(['agent_display_mode' => $invalid]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['agent_display_mode']);
+
+        $this->actingAs($this->admin)
+            ->putJson("/api/admin/notices/{$notice->id}", ['agent_display_mode' => $invalid])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['agent_display_mode']);
+    }
+
+    expect(Notice::count())->toBe(1)
+        ->and($notice->fresh()->agent_display_mode)->toBe('board');
+});
+
+test('partial notice edits preserve presentation and changing it preserves popup settings', function () {
+    $notice = Notice::create(noticeAttributes([
+        'created_by' => $this->admin->id,
+        'agent_display_mode' => 'board',
+        'popup_min_width' => 420,
+        'popup_overlay' => false,
+    ]));
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/notices/{$notice->id}", ['body' => 'Updated message'])
+        ->assertOk()
+        ->assertJsonPath('data.agent_display_mode', 'board');
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/notices/{$notice->id}", ['agent_display_mode' => 'popup'])
+        ->assertOk()
+        ->assertJsonPath('data.agent_display_mode', 'popup')
+        ->assertJsonPath('data.popup_min_width', 420)
+        ->assertJsonPath('data.popup_overlay', false);
+
+    $this->actingAs($this->admin)
+        ->putJson("/api/admin/notices/{$notice->id}", ['priority' => 'urgent'])
+        ->assertOk()
+        ->assertJsonPath('data.agent_display_mode', 'popup');
+
+    expect($notice->fresh()->body)->toBe('Updated message');
+});
+
+test('the display-mode migration preserves legacy notices and their popup configuration', function () {
+    $migration = require database_path('migrations/2026_12_21_000010_add_agent_display_mode_to_notices_table.php');
+    $migration->down();
+
+    $id = DB::table('notices')->insertGetId([
+        'body' => 'Existing announcement',
+        'created_by' => $this->admin->id,
+        'popup_min_width' => 420,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $migration->up();
+
+    $notice = Notice::findOrFail($id);
+    expect($notice->agent_display_mode)->toBe('popup')
+        ->and($notice->body)->toBe('Existing announcement')
+        ->and($notice->popup_min_width)->toBe(420);
 });
 
 // 2. Create with full fields

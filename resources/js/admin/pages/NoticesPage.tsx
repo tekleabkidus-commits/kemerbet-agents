@@ -14,6 +14,7 @@ interface Notice {
     body: string;
     priority: 'urgent' | 'info';
     audience: 'agent' | 'player' | 'both';
+    agent_display_mode?: 'board' | 'popup';
     video_url: string | null;
     button_label: string | null;
     button_url: string | null;
@@ -127,6 +128,7 @@ export default function NoticesPage() {
     const [formBody, setFormBody] = useState('');
     const [formPriority, setFormPriority] = useState<'urgent' | 'info'>('info');
     const [formAudience, setFormAudience] = useState<'agent' | 'player' | 'both'>('agent');
+    const [formAgentDisplay, setFormAgentDisplay] = useState<'board' | 'popup'>('board');
     const [formVideoUrl, setFormVideoUrl] = useState('');
     const [formButtonLabel, setFormButtonLabel] = useState('');
     const [formButtonUrl, setFormButtonUrl] = useState('');
@@ -166,6 +168,7 @@ export default function NoticesPage() {
         setFormBody('');
         setFormPriority('info');
         setFormAudience('agent');
+        setFormAgentDisplay('board');
         setFormVideoUrl('');
         setFormButtonLabel('');
         setFormButtonUrl('');
@@ -188,6 +191,7 @@ export default function NoticesPage() {
         setFormBody(notice.body);
         setFormPriority(notice.priority);
         setFormAudience(notice.audience ?? 'agent');
+        setFormAgentDisplay(notice.agent_display_mode ?? 'popup');
         setFormVideoUrl(notice.video_url ?? '');
         setFormButtonLabel(notice.button_label ?? '');
         setFormButtonUrl(notice.button_url ?? '');
@@ -220,6 +224,7 @@ export default function NoticesPage() {
                 body: formBody,
                 priority: formPriority,
                 audience: formAudience,
+                agent_display_mode: formAgentDisplay,
                 video_url: formVideoUrl.trim() || null,
                 button_label: formButtonLabel.trim() || null,
                 button_url: formButtonUrl.trim() || null,
@@ -290,6 +295,7 @@ export default function NoticesPage() {
     // --- Derived ---
 
     const activeCount = notices.filter((n) => n.status === 'active').length;
+    const showAgentPopup = formAudience !== 'player' && formAgentDisplay === 'popup';
 
     // --- Render ---
 
@@ -299,7 +305,7 @@ export default function NoticesPage() {
             <div className="page-head">
                 <div>
                     <h1>Notices</h1>
-                    <div className="subtitle">Post announcements to the agent portal notice board</div>
+                    <div className="subtitle">Post announcements for players and agents</div>
                 </div>
                 <div className="page-actions">
                     <button className="btn btn-primary" onClick={openAddModal}>+ New Notice</button>
@@ -332,7 +338,7 @@ export default function NoticesPage() {
                     <div className="empty-state">
                         <div className="icon">&#128227;</div>
                         <h3>No notices</h3>
-                        <p>Post a notice to show it on every agent's portal page.</p>
+                        <p>Post a notice for players, agents, or both.</p>
                     </div>
                 ) : (
                     <div className="table-wrap">
@@ -393,7 +399,7 @@ export default function NoticesPage() {
                 isOpen={modalOpen}
                 onClose={closeModal}
                 title={editingNotice ? 'Edit Notice' : 'New Notice'}
-                subtitle="Shown on every agent's portal page"
+                subtitle="Choose the audience and how agents see this notice"
                 size="wide"
                 showCloseButton={!isSaving}
                 footer={
@@ -445,10 +451,11 @@ export default function NoticesPage() {
                     </div>
 
                     <div className="form-row">
-                        <label className="form-label">
+                        <label className="form-label" htmlFor="notice-audience">
                             Audience <span className="hint">who sees this notice</span>
                         </label>
                         <select
+                            id="notice-audience"
                             className="form-select"
                             value={formAudience}
                             onChange={(e) => setFormAudience(e.target.value as 'agent' | 'player' | 'both')}
@@ -458,6 +465,29 @@ export default function NoticesPage() {
                             <option value="both">Both</option>
                         </select>
                     </div>
+
+                    {formAudience !== 'player' && (
+                        <div className="form-row">
+                            <label className="form-label" htmlFor="notice-agent-display">Agent display</label>
+                            <select
+                                id="notice-agent-display"
+                                className="form-select"
+                                value={formAgentDisplay}
+                                onChange={(e) => setFormAgentDisplay(e.target.value as 'board' | 'popup')}
+                            >
+                                <option value="board">Notice board</option>
+                                <option value="popup">Popup</option>
+                            </select>
+                        </div>
+                    )}
+
+                    {formAudience !== 'agent' && (
+                        <div className="form-row">
+                            <div className="form-help">
+                                Players always see a notice board above the how-to video on the deposit and withdrawal pages. The popup option applies only to agents.
+                            </div>
+                        </div>
+                    )}
 
                     {(formAudience === 'player' || formAudience === 'both') && (
                         <div className="form-row">
@@ -504,8 +534,8 @@ export default function NoticesPage() {
                         </div>
                     </div>
 
-                    <div className="form-row">
-                        <label className="form-label">Popup</label>
+                    {showAgentPopup && <div className="form-row">
+                        <label className="form-label">Agent popup settings</label>
                         <div className="notice-settings">
                             <label className="form-label">
                                 Minimum width <span className="hint">px</span>
@@ -558,14 +588,16 @@ export default function NoticesPage() {
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </div>}
 
                     <div className="form-row">
-                        <label className="form-label">Preview</label>
-                        <div className={formPopupOverlay ? 'notice-preview-stage' : 'notice-preview-stage is-clear'}>
+                        <label className="form-label">{showAgentPopup ? 'Agent popup preview' : 'Notice board preview'}</label>
+                        <div className={showAgentPopup
+                            ? (formPopupOverlay ? 'notice-preview-stage' : 'notice-preview-stage is-clear')
+                            : 'notice-preview-stage is-board'}>
                             <div
-                                className="notice-preview-card"
-                                style={{ borderRadius: formPopupRadius, width: Math.min(formPopupWidth, 280) }}
+                                className={showAgentPopup ? 'notice-preview-card' : 'notice-preview-card is-board'}
+                                style={showAgentPopup ? { borderRadius: formPopupRadius, width: Math.min(formPopupWidth, 280) } : undefined}
                             >
                                 <div className="tag">{formPriority === 'urgent' ? 'Urgent' : 'Notice'}</div>
                                 <h4>{formTitle || 'Notice'}</h4>
@@ -577,8 +609,8 @@ export default function NoticesPage() {
                                 {formButtonLabel.trim() && formButtonUrl.trim() && (
                                     <div className="ok">{formButtonLabel.trim()} →</div>
                                 )}
-                                {formPopupNever && <div style={{ marginTop: 8, fontSize: '.72rem' }}>☐ Don&apos;t show again</div>}
-                                <div className="ok">OK, got it</div>
+                                {showAgentPopup && formPopupNever && <div style={{ marginTop: 8, fontSize: '.72rem' }}>☐ Don&apos;t show again</div>}
+                                {showAgentPopup && <div className="ok">OK, got it</div>}
                             </div>
                         </div>
                     </div>
@@ -587,7 +619,7 @@ export default function NoticesPage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0' }}>
                             <div>
                                 <div style={{ fontWeight: 700, fontSize: '.85rem' }}>Active</div>
-                                <div style={{ fontSize: '.74rem', color: 'var(--text-dim)' }}>Visible to agents (within schedule)</div>
+                                <div style={{ fontSize: '.74rem', color: 'var(--text-dim)' }}>Visible to the selected audience (within schedule)</div>
                             </div>
                             <ToggleSwitch on={formActive} onClick={() => setFormActive(!formActive)} />
                         </div>

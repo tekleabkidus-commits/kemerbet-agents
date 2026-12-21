@@ -100,8 +100,13 @@ export default function AgentNoticePopup({
     setOpen(true);
   }, [openSignal, notices.length]);
 
+  const shown = (manual ? notices : notices.filter((notice) => !isNoticeDismissed(notice)));
+  const current = shown[Math.min(index, Math.max(shown.length - 1, 0))];
+  const visible = open && Boolean(current);
+
   useEffect(() => {
-    if (!open) return;
+    // A refresh can remove the last pending popup while dismissed notices remain.
+    if (!visible) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     dialogRef.current?.focus();
@@ -116,10 +121,7 @@ export default function AgentNoticePopup({
       document.body.style.overflow = previous;
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
-
-  const shown = (manual ? notices : notices.filter((notice) => !isNoticeDismissed(notice)));
-  const current = shown[Math.min(index, Math.max(shown.length - 1, 0))];
+  }, [visible]);
 
   function close() {
     acknowledge(shown, neverChecked);

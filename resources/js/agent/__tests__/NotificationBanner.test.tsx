@@ -41,30 +41,31 @@ describe('NotificationBanner', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  // 3. Renders the notice board with two notices and slides on chevron click
-  it('renders and slides with 2 notices', async () => {
+  // 3. Renders the notice board with two notices and pages on chevron click
+  it('renders and pages with 2 notices', async () => {
     const user = userEvent.setup();
-    const { container } = render(
+    render(
       <NotificationBanner permission="granted" onPermissionChange={() => {}} notices={twoNotices} />,
     );
 
-    // Both slides in the DOM; fallback content replaced
+    // Only the selected notice is exposed; fallback content replaced
     expect(screen.getByText('Payout change')).toBeInTheDocument();
-    expect(screen.getByText('New TeleBirr limits are in effect.')).toBeInTheDocument();
+    expect(screen.queryByText('New TeleBirr limits are in effect.')).not.toBeInTheDocument();
     expect(screen.queryByText('Notifications enabled')).not.toBeInTheDocument();
 
     // Dots and chevrons for multiple notices
-    expect(screen.getByLabelText('Notice 1')).toBeInTheDocument();
-    expect(screen.getByLabelText('Notice 2')).toBeInTheDocument();
-
-    const track = container.querySelector('.notice-track') as HTMLElement;
-    expect(track.style.transform).toBe('translateX(-0%)');
+    expect(screen.getByLabelText('Notice 1')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Notice 2')).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(screen.getByLabelText('Next notice'));
-    expect(track.style.transform).toBe('translateX(-100%)');
+    expect(screen.getByText('New TeleBirr limits are in effect.')).toBeInTheDocument();
+    expect(screen.queryByText('Payout change')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Notice 2')).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(screen.getByLabelText('Previous notice'));
-    expect(track.style.transform).toBe('translateX(-0%)');
+    expect(screen.getByText('Payout change')).toBeInTheDocument();
+    expect(screen.queryByText('New TeleBirr limits are in effect.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Notice 1')).toHaveAttribute('aria-pressed', 'true');
   });
 
   // 4. Single notice hides dots and chevrons
@@ -83,13 +84,15 @@ describe('NotificationBanner', () => {
   });
 
   // 5. Urgent notices get the urgent styling class
-  it('marks urgent notices with the urgent class', () => {
+  it('marks urgent notices with the urgent class', async () => {
+    const user = userEvent.setup();
     const { container } = render(
       <NotificationBanner permission="granted" onPermissionChange={() => {}} notices={twoNotices} />,
     );
 
-    const slides = container.querySelectorAll('.notice-slide');
-    expect(slides[0].classList.contains('urgent')).toBe(true);
-    expect(slides[1].classList.contains('urgent')).toBe(false);
+    expect(container.querySelector('.notice-slide')).toHaveClass('urgent');
+    await user.click(screen.getByLabelText('Next notice'));
+    expect(screen.getByText('New TeleBirr limits are in effect.')).toBeInTheDocument();
+    expect(container.querySelector('.notice-slide')).not.toHaveClass('urgent');
   });
 });

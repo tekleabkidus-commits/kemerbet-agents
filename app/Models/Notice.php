@@ -29,11 +29,16 @@ class Notice extends Model
 
     public const AUDIENCE_BOTH = 'both';
 
+    public const AGENT_DISPLAY_BOARD = 'board';
+
+    public const AGENT_DISPLAY_POPUP = 'popup';
+
     protected $fillable = [
         'title',
         'body',
         'priority',
         'audience',
+        'agent_display_mode',
         'video_url',
         'button_label',
         'button_url',
@@ -54,6 +59,7 @@ class Notice extends Model
     protected $attributes = [
         'priority' => self::PRIORITY_INFO,
         'audience' => self::AUDIENCE_AGENT,
+        'agent_display_mode' => self::AGENT_DISPLAY_POPUP,
         'popup_min_width' => 480,
         'popup_min_height' => 600,
         'popup_border_radius' => 0,
