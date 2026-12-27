@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-27
 
-## Player pages redesign (2026-12-27, built on the branch, not live)
+## Player pages redesign (2026-12-27, merged to main)
 
 Kidus chose option 5 ("Sentence") and asked for it on the real player pages. The mockup is `docs/mockups/player-pages.html`; it replaces `docs/mockups/public-agents-block.html` and the older public-page design locks in `CLAUDE.md` (dark navy, green and gold, breathing cards, badges).
 
@@ -16,11 +16,11 @@ Kidus chose option 5 ("Sentence") and asked for it on the real player pages. The
 **Tests:** `resources/js/embed/__tests__/player-pages.test.ts` (new, runs the whole widget), `notices.test.ts`.
 **Fonts:** Ubuntu if the betting site loads it, otherwise the phone's own font. The KEMER logo is a drawn stand-in until the real logo file is provided.
 
-## Correct online time (2026-12-27, awaiting Kidus's review)
+## Correct online time (2026-12-27, merged to main)
 
 `SessionMinutesCalculator` now replays an agent's events as one timeline, so no minute is counted twice and future minutes are never counted. Going online while already live is logged as `extended`, not as a new session. Admin disable, token regeneration and deletion end the session. Past `daily_stats` rows still hold the old values and have not been recalculated.
 
-## Back office redesign (2026-12-27, awaiting Kidus's review)
+## Back office redesign (2026-12-27, merged to main)
 
 Only the back office changed. The agent page and the player pages look the same as before.
 
