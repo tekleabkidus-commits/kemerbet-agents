@@ -351,7 +351,7 @@ class StatsService
             'SELECT element AS slug, COUNT(*) AS count
              FROM click_events
              CROSS JOIN LATERAL jsonb_array_elements_text(payment_methods) AS element
-             WHERE agent_id = ? AND click_type = ? AND created_at >= ? AND created_at < ? AND payment_methods IS NOT NULL
+             WHERE agent_id = ? AND click_type = ? AND COALESCE(intent, click_type) = click_type AND created_at >= ? AND created_at < ? AND payment_methods IS NOT NULL
              GROUP BY element',
             [$agent->id, 'deposit', $from, $end],
         ))->pluck('count', 'slug');
@@ -375,7 +375,7 @@ class StatsService
 
     private function computeHeatmap(Carbon $from, Carbon $to): array
     {
-        return ClickEvent::where('click_type', 'deposit')
+        return ClickEvent::deposits()
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $to->copy()->addDay())
             ->selectRaw('EXTRACT(DOW FROM created_at) as day, EXTRACT(HOUR FROM created_at) as hour, COUNT(*) as count')
@@ -408,7 +408,7 @@ class StatsService
             'SELECT element AS slug, COUNT(*) AS count
              FROM click_events
              CROSS JOIN LATERAL jsonb_array_elements_text(payment_methods) AS element
-             WHERE click_type = ? AND created_at >= ? AND created_at < ? AND payment_methods IS NOT NULL
+             WHERE click_type = ? AND COALESCE(intent, click_type) = click_type AND created_at >= ? AND created_at < ? AND payment_methods IS NOT NULL
              GROUP BY element',
             ['deposit', $from, $end],
         ))->pluck('count', 'slug');
@@ -549,7 +549,7 @@ class StatsService
         $totalVisits = (clone $visits)->count();
         $uniqueVisitors = (clone $visits)->distinct()->count('visitor_id');
 
-        $clicks = ClickEvent::where('click_type', 'deposit')
+        $clicks = ClickEvent::deposits()
             ->where('created_at', '>=', $from)->where('created_at', '<', $end)
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId));
         $this->applyHourFilter($clicks, $hourFrom, $hourTo);
@@ -631,7 +631,7 @@ class StatsService
         $end = $to->copy()->addDay();
 
         $base = function () use ($from, $end, $agentId, $hourFrom, $hourTo) {
-            $q = ClickEvent::where('click_type', 'deposit')
+            $q = ClickEvent::deposits()
                 ->where('created_at', '>=', $from)->where('created_at', '<', $end)
                 ->when($agentId, fn ($qq) => $qq->where('agent_id', $agentId));
             $this->applyHourFilter($q, $hourFrom, $hourTo);
@@ -674,7 +674,7 @@ class StatsService
         $hourSql = $this->hourFilterSql('c.created_at', $hourFrom, $hourTo);
         $offlineAttempts = (int) DB::select(
             "SELECT COUNT(*) AS count FROM click_events c
-             WHERE c.click_type = 'deposit' AND c.created_at >= ? AND c.created_at < ?"
+             WHERE c.click_type = 'deposit' AND COALESCE(c.intent, 'deposit') = 'deposit' AND c.created_at >= ? AND c.created_at < ?"
             .($agentId ? ' AND c.agent_id = '.((int) $agentId) : '')
             .($hourSql ? " AND {$hourSql}" : '')
             ." AND COALESCE((
@@ -709,7 +709,7 @@ class StatsService
         // Deposit clicks always come from raw click_events (hour-filterable
         // and exact); daily_stats rollups only feed the minutes/session
         // metrics below.
-        $clickQ = ClickEvent::where('click_type', 'deposit')
+        $clickQ = ClickEvent::deposits()
             ->where('created_at', '>=', $from)->where('created_at', '<', $end)
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId));
         $this->applyHourFilter($clickQ, $hourFrom, $hourTo);
@@ -831,7 +831,7 @@ class StatsService
 
         // Click-demand matrix — mirrors computeHeatmap with the filter
         // contract applied.
-        $clickQ = ClickEvent::where('click_type', 'deposit')
+        $clickQ = ClickEvent::deposits()
             ->where('created_at', '>=', $from)->where('created_at', '<', $rangeEnd)
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId));
         $this->applyHourFilter($clickQ, $hourFrom, $hourTo);
@@ -898,7 +898,7 @@ class StatsService
             }
             $unpinnedHours = max(0.0, $totalHours - $pinnedHours);
 
-            $clickQ = ClickEvent::where('click_type', 'deposit')
+            $clickQ = ClickEvent::deposits()
                 ->where('agent_id', $id)
                 ->where('created_at', '>=', $from)->where('created_at', '<', $rangeEnd);
             $this->applyHourFilter($clickQ, $hourFrom, $hourTo);
@@ -955,7 +955,7 @@ class StatsService
         $start = $to->copy()->subDays(13);
         $end = $to->copy()->addDay();
 
-        $q = ClickEvent::where('click_type', 'deposit')
+        $q = ClickEvent::deposits()
             ->where('created_at', '>=', $start)->where('created_at', '<', $end)
             ->when($agentId, fn ($qq) => $qq->where('agent_id', $agentId));
         $this->applyHourFilter($q, $hourFrom, $hourTo);
@@ -993,7 +993,7 @@ class StatsService
         $bestVisitHour = VisitEvent::selectRaw("date_trunc('hour', created_at) AS slot, COUNT(*) AS count")
             ->groupByRaw("date_trunc('hour', created_at)")->orderByDesc('count')->orderBy('slot')->first();
 
-        $clickQ = fn () => ClickEvent::where('click_type', 'deposit')
+        $clickQ = fn () => ClickEvent::deposits()
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId));
         $bestClickDay = $clickQ()->selectRaw('DATE(created_at) AS day, COUNT(*) AS count')
             ->groupByRaw('DATE(created_at)')->orderByDesc('count')->orderBy('day')->first();
@@ -1225,18 +1225,20 @@ class StatsService
      * Withdrawal demand analytics from click_events (intent = withdrawal).
      * Returns: totals, fill rate (a request is "filled" when at least one
      * withdrawal-capable agent was live and could cover it at click time is not
-     * knowable retroactively, so we approximate "unmet" as clicks with source
-     * 'list' vs the no-match state recorded as source 'nomatch'), demand by
+     * knowable retroactively, so "unmet" is the clicks on an agent whose limit
+     * is below the amount, sent by the widget as source 'partial'), demand by
      * amount bucket, and demand by hour of day (Africa/Addis_Ababa).
      */
     public function withdrawalDemand(Carbon $from, Carbon $to): array
     {
-        $fromUtc = $from->copy()->startOfDay()->utc();
-        $toUtc = $to->copy()->endOfDay()->utc();
+        // created_at is stored in Ethiopian time, so the bounds stay in it too.
+        $start = $from->copy()->startOfDay();
+        $end = $to->copy()->startOfDay()->addDay();
 
         $base = ClickEvent::query()
             ->where('intent', 'withdrawal')
-            ->whereBetween('created_at', [$fromUtc, $toUtc]);
+            ->where('created_at', '>=', $start)
+            ->where('created_at', '<', $end);
 
         $total = (clone $base)->count();
         $totalAmount = (float) (clone $base)->sum('amount');

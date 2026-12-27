@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -29,6 +30,17 @@ class ClickEvent extends Model
             'payment_methods' => 'array',
             'amount' => 'decimal:4',
         ];
+    }
+
+    /**
+     * Deposit clicks only. Withdrawal clicks are also stored with
+     * click_type = 'deposit', so intent has to be checked too; clicks from
+     * before the intent column existed have none and were all deposits.
+     */
+    public function scopeDeposits(Builder $query): void
+    {
+        $query->where('click_type', 'deposit')
+            ->where(fn (Builder $q) => $q->whereNull('intent')->orWhere('intent', 'deposit'));
     }
 
     public function agent(): BelongsTo

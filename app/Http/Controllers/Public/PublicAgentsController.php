@@ -375,7 +375,7 @@ class PublicAgentsController extends Controller
             'payment_methods.*' => 'string|max:50',
             'intent' => 'nullable|string|in:deposit,withdrawal,contact',
             'amount' => 'nullable|numeric|min:0|max:100000000',
-            'source' => 'nullable|string|in:list,recent,intent',
+            'source' => 'nullable|string|in:list,recent,intent,partial',
         ]);
 
         $intent = $request->input('intent', 'deposit');
