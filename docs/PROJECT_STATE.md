@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-27
 
-## Shorter player pages (2026-12-27, on the branch, not on main yet)
+## Shorter player pages (2026-12-27, merged to main)
 
 Players had to scroll past the yellow top to reach the bank details and the button. Kidus approved a shorter top; `docs/mockups/player-pages.html` is updated to match.
 
