@@ -3,7 +3,6 @@ import type { Lang } from './types';
 export interface Translations {
   recently_online: string;
   agents_online: string;
-  no_agents_online: string;
   truly_online: string;
   last_seen: string;
   just_now: string;
@@ -84,7 +83,6 @@ export const I18N: Record<Lang, Translations> = {
     payout_bank_label: 'ባንክ',
     recently_online: 'በቅርብ ጊዜ ኦንላይን የነበሩ',
     agents_online: 'ኤጀንቶች ኦንላይን ናቸው',
-    no_agents_online: 'ምንም ኤጀንት ኦንላይን የለም',
     truly_online: 'ትክክለኛ ኦንላይን',
     last_seen: 'መጨረሻ የታየው',
     just_now: 'አሁን',
@@ -157,7 +155,6 @@ export const I18N: Record<Lang, Translations> = {
     payout_bank_label: 'Bank',
     recently_online: 'Recently online',
     agents_online: 'agents online',
-    no_agents_online: 'No agents online',
     truly_online: 'Truly online',
     last_seen: 'Last seen',
     just_now: 'just now',

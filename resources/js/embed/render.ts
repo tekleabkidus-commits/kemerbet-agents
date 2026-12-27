@@ -40,19 +40,14 @@ export function renderPage(data: PublicAgentsResponse, shadow: ShadowRoot): void
     || 'Hi Kemerbet agent, I want to deposit';
 
   const anyOnline = data.settings.pair_mode_enabled ? !!data.agents_available : liveAgents.length > 0;
-  const onlineText = !anyOnline
-    ? t.no_agents_online
-    : data.settings.pair_mode_enabled
-      ? t.agents_online_plain
-      : `${liveAgents.length} ${t.agents_online}`;
-
-  const liveCountText = shadow.getElementById('liveCountText');
-  if (liveCountText) {
-    liveCountText.textContent = onlineText;
-    liveCountText.classList.toggle('none-on', !anyOnline);
-  }
   const liveHeading = shadow.getElementById('liveHeading');
-  if (liveHeading) liveHeading.textContent = anyOnline ? onlineText : '';
+  if (liveHeading) {
+    liveHeading.textContent = !anyOnline
+      ? ''
+      : data.settings.pair_mode_enabled
+        ? t.agents_online_plain
+        : `${liveAgents.length} ${t.agents_online}`;
+  }
 
   const offlineWrap = shadow.getElementById('offlineWrap');
   // PAIR RULE: the player's own agents are fetched and painted by flow.ts

@@ -73,7 +73,7 @@ async function open(d: PublicAgentsResponse): Promise<void> {
   vi.resetModules();
   await import('../main');
   shadow = document.getElementById('kemerbet-agents')!.shadowRoot!;
-  await vi.waitFor(() => expect($('#liveCountText').textContent).not.toMatch(/…/));
+  await vi.waitFor(() => expect($('#liveGrid .wait')).toBeNull());
 }
 
 function toDepositList(amount = '1000'): void {
@@ -331,6 +331,14 @@ describe('withdrawal', () => {
 });
 
 describe('short pages', () => {
+  it('does not show how many agents are online on Home, only on the agent list', async () => {
+    await open(response());
+    expect(active().id).toBe('screenHome');
+    expect(active()).not.toHaveTextContent(/agents online/i);
+    toDepositList();
+    expect(active()).toHaveTextContent('2 agents online');
+  });
+
   it('names the page instead of using the sentence, and keeps notices to one line under the button', async () => {
     const d = response();
     d.notices = [{ id: 9, title: 'Hello', body: 'Check your Player ID.', priority: 'info', video_url: null }];

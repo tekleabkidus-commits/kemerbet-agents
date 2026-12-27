@@ -33,7 +33,7 @@ a{color:inherit;text-decoration:none}
 .lang{display:flex;background:var(--y2);border-radius:22px;padding:2px}
 .lang-btn{min-width:48px;height:40px;border-radius:20px;font-weight:700;font-size:15px}
 .lang-btn.active{background:var(--n);color:var(--y)}
-.say{margin-top:10px;font-size:34px;font-weight:700;line-height:1.4;text-wrap:balance}
+.say{margin-top:22px;font-size:34px;font-weight:700;line-height:1.4;text-wrap:balance}
 .slim{padding:10px 16px 14px;border-radius:0 0 30px 30px}
 .slim+.tail{margin-left:26px;width:32px;height:20px}
 .slim .round{width:42px;height:42px}
@@ -42,11 +42,6 @@ a{color:inherit;text-decoration:none}
 .chosen>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
 .chosen button{min-height:44px;font-size:16px;font-weight:700;color:var(--g);text-decoration:underline;flex:none}
 .amt{background:var(--n);color:var(--y);border-radius:11px;padding:1px 10px;font-size:21px;font-weight:700;white-space:nowrap}
-.count{display:flex;align-items:center;gap:10px;font-weight:700;margin-top:20px;font-size:17px;color:var(--g)}
-.count::before{content:'';width:12px;height:12px;border-radius:50%;background:currentColor;flex:none;animation:pulse 1.8s infinite}
-.count.none-on{color:var(--n)}
-.count.none-on::before{animation:none;opacity:.5}
-@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(4,115,63,.18)}}
 
 /* ---- the box an amount is typed in ---- */
 .sum{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:30px;font-weight:700;line-height:1.3}
