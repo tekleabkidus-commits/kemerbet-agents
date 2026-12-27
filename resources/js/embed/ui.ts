@@ -13,6 +13,7 @@ const PATHS = {
   down: '<path d="M12 4v13M6 11l6 6 6-6M5 21h14"/>',
   go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  more: '<path d="M6 9l6 6 6-6"/>',
   news: '<path d="M4 10v4h3l8 5V5l-8 5zM19 9.500a4 4 0 0 1 0 5"/>',
   pen: '<path d="M4 20l1-5L16.500 3.500a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L9 19z"/><path d="M14 6l4 4"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.800-6 7.500-6s6.700 2.200 7.500 6"/>',
@@ -46,18 +47,20 @@ export type NavTarget = 'home' | 'depask' | 'amount';
 
 /**
  * The yellow speech bubble every page starts with. `back` is where the arrow
- * goes; without it the logo is shown instead. `video` always comes first, right
- * under the arrow and the language switch.
+ * goes; without it the logo is shown instead. `title` names the page beside the
+ * arrow; those pages get the short top. `video` always comes first, right under
+ * the arrow and the language switch.
  */
-export function topHtml(opts: { cls?: string; back?: NavTarget | null; video?: string; body: string }): string {
+export function topHtml(opts: { title?: string; back?: NavTarget | null; video?: string; body: string }): string {
   const lang = getLang();
   const t = I18N[lang];
   const langBtn = (code: 'am' | 'en', label: string) =>
     `<button type="button" class="lang-btn${lang === code ? ' active' : ''}" data-lang="${code}" aria-pressed="${lang === code}">${label}</button>`;
   return `
-    <div class="top ${opts.cls ?? ''}">
+    <div class="top ${opts.title ? 'slim' : 'home'}">
       <div class="row">
         ${opts.back ? `<button type="button" class="round" data-nav="${opts.back}" aria-label="${t.back}">${icon('back')}</button>` : LOGO}
+        ${opts.title ? `<b class="ttl">${esc(opts.title)}</b>` : ''}
         <div class="lang" role="group" aria-label="Language">${langBtn('am', 'አማ')}${langBtn('en', 'EN')}</div>
       </div>
       ${opts.video ?? ''}
@@ -65,27 +68,21 @@ export function topHtml(opts: { cls?: string; back?: NavTarget | null; video?: s
     </div>${TAIL}`;
 }
 
-/** "I want to deposit [amount] ETB": the sentence with the amount put in it. */
-export function sentence(template: string, amountHtml: string): string {
-  return `<p class="say">${esc(template).replace('{amount}', amountHtml)}</p>`;
-}
-
-/** An amount that was already chosen, shown inside the sentence. */
-export function saidAmount(amount: number): string {
-  return `<span class="amt">${fmt(amount)}</span>`;
-}
-
-/** Player ID or bank under the sentence, with the link that goes back to edit. */
-export function changeRow(text: string, nav: NavTarget): string {
-  return `<div class="row change"><span>${esc(text)}</span><button type="button" data-nav="${nav}">${I18N[getLang()].results_change}</button></div>`;
+/** What the player chose on the page before, with the link back to change it. */
+export function chosenRow(amount: number, text: string, nav: NavTarget): string {
+  const t = I18N[getLang()];
+  return `<div class="chosen"><span class="amt">${fmt(amount)} ${t.birr}</span><span>${esc(text)}</span><button type="button" data-nav="${nav}">${t.results_change}</button></div>`;
 }
 
 // ---- the box an amount is typed in -------------------------------------------
 
-/** White box with a blinking cursor and a pencil, so it is clearly typeable. */
-export function amountBoxHtml(id: string, label: string, amount: number): string {
+/**
+ * White box with a blinking cursor and a pencil, so it is clearly typeable, and
+ * "Birr" beside it. `under` goes in small print under "Birr".
+ */
+export function amountRowHtml(id: string, label: string, amount: number, under = ''): string {
   const text = amount > 0 ? fmt(amount) : '';
-  return `<label class="edit${text ? '' : ' nil'}"><span class="fit"><span class="ghost" aria-hidden="true">${text || '0'}</span><input class="typ" id="${id}" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(label)}" value="${text}" /></span><i class="caret" aria-hidden="true"></i>${icon('pen')}</label>`;
+  return `<div class="sum"><label class="edit${text ? '' : ' nil'}"><span class="fit"><span class="ghost" aria-hidden="true">${text || '0'}</span><input class="typ" id="${id}" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(label)}" value="${text}" /></span><i class="caret" aria-hidden="true"></i>${icon('pen')}</label><span class="unit">${I18N[getLang()].birr}${under}</span></div>`;
 }
 
 /** Write a value into the box and let the box grow or shrink with it. */

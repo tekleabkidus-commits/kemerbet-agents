@@ -61,8 +61,39 @@ figure .p{border-radius:26px}
 .strip{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin-top:14px;background:#fff;color:var(--n);border-radius:18px;padding:6px 14px 6px 6px;text-align:left;font-weight:700;line-height:1.25}
 .strip i{width:40px;height:40px;border-radius:13px;background:var(--g);color:#fff;display:grid;place-items:center;flex:none}
 .top .vid{margin-top:14px}
+/* shorter yellow top: page name beside the arrow, thin video, amount on one line, small amounts */
+.slim{padding:10px 16px 14px;border-radius:0 0 30px 30px}
+.slim .ttl{flex:1;font-size:21px;font-weight:700;line-height:1.2}
+.slim .rnd{width:42px;height:42px}
+.slim .strip{min-height:42px;margin-top:8px;border-radius:14px;padding:4px 12px 4px 4px;font-size:15px;gap:10px}
+.slim .strip i{width:34px;height:34px;border-radius:11px}
+.slim .vid{margin-top:8px}
+.sum{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:30px;font-weight:700;line-height:1.3}
+.sum .edit{flex:1;border-radius:15px;padding:2px 14px}
+.sum .edit svg{margin-left:auto;width:22px;height:22px}
+.unit{line-height:1.15}.slim .min{display:block;margin:0;font-size:13px;font-weight:500}.slim .min.err{font-weight:700}.tip{margin:4px 2px 0;font-size:14px}
+.slim .q{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.slim .q button{flex:1 1 calc(20% - 6px);min-width:max-content;height:36px;padding:0 4px;border-radius:12px;font-size:14px}
+.slim .q.four button{flex-basis:calc(25% - 6px)}
+.done{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:15px}
+.done .amt{font-size:21px;border-radius:11px;padding:1px 10px;white-space:nowrap}
+.done span:nth-child(2){flex:1}
+.done button{min-height:44px;font-weight:700;color:var(--g);text-decoration:underline}
+.slim+.tail{margin-left:26px;width:32px;height:20px}
+.fitp{padding:0 16px 14px;gap:9px}
+.fitp h2{margin:0;font-size:17px}
+.fitp .f{gap:8px 10px}
+.fitp .f label{font-size:14px;gap:3px}
+.fitp .f input,.fitp .f select{height:46px;font-size:16px;border-radius:14px}
+.fitp .own{min-height:46px;border-radius:15px;padding:4px 14px}
+.fitp .own small{display:inline;margin-left:8px}.fitp .own{font-size:15px}.fitp .own small{font-size:13px}
+.fitp .go{min-height:56px;border-radius:19px;font-size:18px;margin-top:0}
+.kept{display:flex;gap:8px;overflow-x:auto}
+.kept button{flex:none;min-height:40px;padding:0 14px;border-radius:14px;box-shadow:inset 0 0 0 2px var(--n3);font-size:14px;font-weight:700}
+.line1{display:flex;align-items:center;gap:10px;background:#fff;color:var(--n);border-radius:14px;padding:8px 12px;font-size:14px}
+.line1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .min{margin:8px 0 0;font-size:16px}
-.min.err{color:#a3161a;font-weight:700}
+.min.err,.slim .min.err{color:#a3161a;font-weight:700}
 .count{display:flex;align-items:center;gap:10px;font-weight:700;margin:20px 0 0;font-size:17px;color:var(--g)}
 .dot{width:12px;height:12px;border-radius:50%;background:currentColor;flex:none;animation:pulse 1.8s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 7px rgb(4 115 63/.18)}}
@@ -133,7 +164,7 @@ figure .p{border-radius:26px}
 </style>
 </head>
 <body>
-<header class="bar"><h1>Option 5: Sentence</h1><div><button id="b-all">All pages</button><button id="b-try">Try it</button></div></header>
+<header class="bar"><h1>Option 5: shorter yellow</h1><div><button id="b-all">All pages</button><button id="b-try">Try it</button></div></header>
 <main>
 <div class="sw"><span>Show the page when there is:</span><label><input type="checkbox" id="has-dep" checked> a deposit video</label><label><input type="checkbox" id="has-wd" checked> a withdraw video</label></div>
 <div id="v-all"><p class="note">Mockup with sample data. Every phone works: tap the buttons, type an amount, or change አማ / EN.</p><div id="all"></div></div>
@@ -143,18 +174,18 @@ figure .p{border-radius:26px}
 {
 const T={
 am:{q:'ምን ማድረግ ይፈልጋሉ?',on:n=>`${n} ኤጀንቶች ኦንላይን ናቸው`,dep:'ዲፖዚት',depD:'ኦንላይን ያሉ ኤጀንቶችን አይተው ገንዘብ ያስገቡ',wd:'ማውጣት',wdD:'መጠን ያስገቡ፣ የሚከፍሉ ኤጀንቶች ይታያሉ',
- sayDep:a=>`${a} ብር ማስገባት እፈልጋለሁ`,sayWd:a=>`${a} ብር ማውጣት እፈልጋለሁ`,pid:'የተጫዋች መለያ',auto:'በራስ-ሰር ተሞልቷል',howD:'እንዴት ገንዘብ ማስገባት እንደሚቻል',howW:'እንዴት ገንዘብ ማውጣት እንደሚቻል',
+ birr:'ብር',pid:'የተጫዋች መለያ',auto:'በራስ-ሰር ተሞልቷል',howD:'እንዴት ገንዘብ ማስገባት እንደሚቻል',howW:'እንዴት ገንዘብ ማውጣት እንደሚቻል',
  see:'ዝግጁ ኤጀንቶችን ይመልከቱ',seeW:'የሚከፍሉ ኤጀንቶችን ይመልከቱ',change:'ቀይር',ag:'ኤጀንት',true:'ትክክለኛ ኦንላይን',recent:'በቅርብ ጊዜ ኦንላይን የነበሩ',seen:m=>`መጨረሻ የታየው ${m} ደቂቃ በፊት`,
  mine:'የቅርብ ጊዜ ኤጀንቶችዎ',only:'እርስዎ ብቻ ያዩታል',contact:'አግኝ',isOn:'ኦንላይን',isOff:'ኦፍላይን',news:'ማስታወቂያ',newsT:'ለኤጀንቱ የተጫዋች መለያዎን በትክክል ይላኩ።',
- min:'ዝቅተኛ 200 ETB',minE:'ዝቅተኛው መጠን 200 ETB',payT:'ገንዘቡ የሚላክበት መረጃ',name:'ሙሉ ስም',bank:'ባንክ',pick:'ባንክ ይምረጡ',acc:'የሂሳብ ቁጥር',own:'የራሴ ኤጀንት',ownD:'በቀጥታ በሳይቱ ላይ ያውጡ',
+ min:'ዝቅተኛ 200',minE:'ዝቅተኛው መጠን 200 ETB',payT:'ገንዘቡ የሚላክበት መረጃ',name:'ሙሉ ስም',bank:'ባንክ',pick:'ባንክ ይምረጡ',acc:'የሂሳብ ቁጥር',own:'የራሴ ኤጀንት',ownD:'በቀጥታ በሳይቱ ላይ ያውጡ',
  res:'ለመጠንዎ ኤጀንቶች',cap:'እስከ',ready:'ለመክፈል ዝግጁ',wid:'የመውጫ መለያ',here:'እዚህ ያውጡ',part:'በከፊል ያውጡ',copied:'መለያው ተቀድቷል',watch:'ቪዲዮውን ይመልከቱ',type:'መጠኑን ይጻፉ ወይም ከታች ይምረጡ',playing:'ቪዲዮው እዚህ ይጫወታል',
  nT:'አሁን ይህን ሙሉ መጠን የሚከፍል ኤጀንት የለም',nD:'እነዚህ በጣም ቅርብ ናቸው። መጠኑን መከፋፈል፣ ትንሽ መጠን መምረጥ ወይም ቆይተው መመለስ ይችላሉ።',eT:'ምንም ኤጀንት አሁን ኦንላይን የለም',eD:'ከታች በቅርብ ጊዜ ኦንላይን የነበሩ ኤጀንቶችን ይመልከቱ።',
  wT:'ይህ ኤጀንት ኦፍላይን ሊሆን ይችላል',wD:'ኤጀንቱ ለተወሰነ ጊዜ ኦንላይን አልነበረም እና በፍጥነት ላይመልስልዎ ይችላል። መቀጠል ይፈልጋሉ?',cancel:'ይቅር',cont:'ቀጥል',load:'በመጫን ላይ…',back:'ተመለስ'},
 en:{q:'What do you want to do?',on:n=>`${n} agents online`,dep:'Deposit',depD:'See online agents and send money',wd:'Withdraw',wdD:'Enter an amount, see agents who can pay it',
- sayDep:a=>`I want to deposit ${a} ETB`,sayWd:a=>`I want to withdraw ${a} ETB`,pid:'Player ID',auto:'filled automatically',howD:'How to deposit',howW:'How to withdraw',
+ birr:'ETB',pid:'Player ID',auto:'filled automatically',howD:'How to deposit',howW:'How to withdraw',
  see:'See available agents',seeW:'See agents who can pay this',change:'Change',ag:'Agent',true:'Truly online',recent:'Recently online',seen:m=>`Last seen ${m} min ago`,
  mine:'Your recent agents',only:'only you see this',contact:'Contact',isOn:'Online',isOff:'Offline',news:'Notice board',newsT:'Always send the agent your correct Player ID.',
- min:'Minimum 200 ETB',minE:'Minimum is 200 ETB',payT:'Where should the agent send the money?',name:'Full name',bank:'Bank',pick:'Select bank',acc:'Account number',own:'My own agent',ownD:'withdraw directly on the site',
+ min:'Min 200',minE:'Minimum is 200 ETB',payT:'Where should the agent send the money?',name:'Full name',bank:'Bank',pick:'Select bank',acc:'Account number',own:'My own agent',ownD:'withdraw directly on the site',
  res:'Agents for your amount',cap:'Up to',ready:'ready to pay',wid:'Withdrawal ID',here:'Withdraw here',part:'Withdraw partial',copied:'ID copied',watch:'Watch the video',type:'Type an amount or choose below',playing:'The video plays here',
  nT:'No agent can pay this full amount right now',nD:'These agents are closest. Split your withdrawal, choose a smaller amount, or check back soon.',eT:'No agents online right now',eD:'Check below for recently online agents.',
  wT:'This agent may be offline',wD:'The agent has not been online for a while and may not respond quickly. Do you want to continue?',cancel:'Cancel',cont:'Continue',load:'Loading agents…',back:'Back'}};
@@ -180,10 +211,12 @@ function mount(el,page,saved){
  const s=saved||fresh(page),k=apps.length;apps.push({s,draw});
  const t=()=>T[lang];
  const langs=()=>`<div class="lang" role="group" aria-label="Language"><button data-lang="am" aria-pressed="${lang==='am'}">አማ</button><button data-lang="en" aria-pressed="${lang==='en'}">EN</button></div>`;
- const top=(cls,to,inner,vid)=>`<div class="top ${cls}"><div class="row">${to?`<button class="rnd" data-to="${to}" aria-label="${t().back}">${ic(I.back)}</button>`:'<div class="logo">KEMER</div>'}${langs()}</div>${vid&&has[vid]?strip(vid==='wd'?t().howW:t().howD,vid==='wd'):''}${inner}</div>${tail}`;
+ const top=(cls,to,inner,vid)=>`<div class="top ${cls}"><div class="row">${to?`<button class="rnd" data-to="${to}" aria-label="${t().back}">${ic(I.back)}</button><b class="ttl">${vid==='wd'?t().wd:t().dep}</b>`:'<div class="logo">KEMER</div>'}${langs()}</div>${vid&&has[vid]?strip(vid==='wd'?t().howW:t().howD,vid==='wd'):''}${inner}</div>${tail}`;
  const box=()=>`<label class="edit ${s.amt?'':'nil'}"><span class="fit"><span aria-hidden="true">${fmt(s.amt)||'0'}</span><input class="typ" id="amt${k}" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="ETB" value="${fmt(s.amt)}"></span><i class="car" aria-hidden="true"></i>${ic(I.pen)}</label>`;
  const fill=()=>{const i=el.querySelector('.typ'),v=fmt(s.amt);i.value=v;i.previousElementSibling.textContent=v||'0';i.closest('.edit').classList.toggle('nil',!v)};
- const said=()=>`<span class="amt">${fmt(s.amt)}</span>`;
+ const sum=min=>`<div class="sum">${box()}<span class="unit">${t().birr}${min?`<small class="min ${s.amt&&s.amt<200?'err':''}">${t().min}</small>`:''}</span></div>`;
+ const line=()=>`<div class="line1">${ic(I.news,20)}<span>${t().newsT}</span></div>`;
+ const said=()=>`<span class="amt">${fmt(s.amt)} ${t().birr}</span>`;
  const quick=(list,c='')=>`<div class="q ${c}">${list.map(v=>`<button data-amt="${v}" aria-pressed="${v===s.amt}">${fmt(v)}</button>`).join('')}</div>`;
  const field=(id,label,c='',mode='text')=>`<label class="${c}">${label}<input id="${id}${k}" data-f="${id}" inputmode="${mode}" autocomplete="off" value="${esc(s[id])}"></label>`;
  // Big video card. The drawing stands in for the video's own picture.
@@ -197,9 +230,9 @@ function mount(el,page,saved){
  const live=b=>`<div class="a on">${face}<div><b>${t().ag}</b><small class="true">${dots}${t().true}</small><small>${b}</small></div><button class="send" data-say="dep">${t().dep}${ic(I.send,18)}</button></div>`;
  const off=()=>`<h2>${t().recent}</h2><div class="list">${OFF.map(([m,b])=>`<div class="a">${face}<div><b>${t().ag}</b><small>${t().seen(m)}</small><small>${b}</small></div><button class="send line" data-to="warn">${t().dep}</button></div>`).join('')}</div>`;
  const own=()=>`<button class="own" data-say="own"><span>${t().own}<small>${t().ownD}</small></span>${ic(I.go)}</button>`;
- const depTop=()=>top('small','deposit',`<p class="say">${t().sayDep(said())}</p><div class="row" style="margin-top:6px"><span>${t().pid} ${esc(s.pid)}</span><button data-to="deposit" style="min-height:44px;font-weight:700;color:var(--g);text-decoration:underline">${t().change}</button></div>`,'dep');
+ const depTop=()=>top('slim','deposit',`<div class="done">${said()}<span>ID ${esc(s.pid)}</span><button data-to="deposit">${t().change}</button></div>`,'dep');
  const agents=()=>depTop()+`<div class="in"><h2>${t().on(12)}</h2><div class="list">${LIVE.map(live).join('')}</div>${off()}</div>`;
- const payers=big=>top('small','withdraw',`<p class="say">${t().sayWd(said())}</p><div class="row" style="margin-top:6px"><span>${esc(s.bank)}</span><button data-to="withdraw" style="min-height:44px;font-weight:700;color:var(--g);text-decoration:underline">${t().change}</button></div>`,'wd')
+ const payers=big=>top('slim','withdraw',`<div class="done">${said()}<span>${esc(s.bank)}</span><button data-to="withdraw">${t().change}</button></div>`,'wd')
   +`<div class="in">${big?`<div class="none"><h2>${t().nT}</h2><p>${t().nD}</p></div>`:`<h2>${t().res}</h2>`}<div class="list">${PAY.filter(a=>big||a.max>=s.amt).map(a=>`<div class="a on pay">${face}<div><b>${t().ag}</b><small class="true">${dots}${t().isOn} · ${t().ready}</small><small>${esc(s.bank)}</small></div><span class="cap"><small>${t().cap}</small>${fmt(a.max)}</span><button class="id" data-say="id" data-id="${a.id}"><span>${t().wid}: <b>${a.id}</b></span>${ic(I.copy,20)}</button><button class="send" data-say="wd" data-id="${a.id}">${big?t().part:t().here}${ic(I.send,18)}</button></div>`).join('')}</div>${own()}</div>`;
  const okDep=()=>s.amt>0&&s.pid.trim(),okWd=()=>s.amt>=200&&s.pid.trim()&&s.name.trim()&&s.bank&&s.acc.trim();
  const V={
@@ -207,10 +240,10 @@ function mount(el,page,saved){
   +`<div class="in"><button class="act dep" data-to="deposit"><b>${t().dep}</b><span>${t().depD}</span>${ic(I.down,44)}</button><button class="act wd" data-to="withdraw"><b>${t().wd}</b><span>${t().wdD}</span>${ic(I.up,34)}</button>${has.wd?how(t().howW,1):''}
   <div class="news">${ic(I.news,24)}<p><b>${t().news}</b>${t().newsT}</p></div>
   <h2>${t().mine}<small>${t().only}</small></h2><div class="list">${[1,0].map(o=>`<div class="a ${o?'on':''}">${face}<div><b>${t().ag}</b><small>${o?t().isOn:t().isOff}</small></div><div style="display:flex;gap:7px"><button class="send ${o?'':'line'}" data-to="deposit">${t().dep}</button><button class="send line" data-say="contact">${t().contact}</button></div></div>`).join('')}</div></div>`,
- deposit:()=>top('big','home',`<p class="say">${t().sayDep(box())}</p><p class="hint">${t().type}</p>${quick(DEP)}`,'dep')+`<div class="in"><div class="f">${field('pid',`${t().pid} · ${t().auto}`,'w')}</div><button class="go" data-to="agents" ${okDep()?'':'disabled'}>${t().see}${ic(I.go)}</button></div>`,
+ deposit:()=>top('slim','home',`${sum()}<p class="tip">${t().type}</p>${quick(DEP,'four')}`,'dep')+`<div class="in fitp"><div class="f">${field('pid',`${t().pid} · ${t().auto}`,'w')}</div><button class="go" data-to="agents" ${okDep()?'':'disabled'}>${t().see}${ic(I.go)}</button>${line()}</div>`,
  agents,warn:()=>agents()+`<div class="shade"><div class="sheet" role="dialog" aria-label="${t().wT}"><span class="warn">${ic(I.warn,34)}</span><h2>${t().wT}</h2><p>${t().wD}</p><button class="go" data-say="dep">${t().cont}${ic(I.send,20)}</button><button class="no" data-to="agents">${t().cancel}</button></div></div>`,
- withdraw:()=>top('','home',`<p class="say">${t().sayWd(box())}</p><p class="min ${s.amt&&s.amt<200?'err':''}">${s.amt&&s.amt<200?t().minE:t().min}</p><p class="hint">${t().type}</p>${quick(WD,'three')}`,'wd')
-  +`<div class="in"><h2>${t().payT}</h2><div class="f">${field('pid',t().pid)}<label>${t().bank}<select id="bank${k}" data-f="bank"><option value="">${t().pick}</option>${BANKS.map(b=>`<option ${b===s.bank?'selected':''}>${b}</option>`).join('')}</select></label>${field('name',t().name,'w')}${field('acc',t().acc,'w','numeric')}</div>${own()}<button class="go" data-to="payers" ${okWd()?'':'disabled'}>${t().seeW}${ic(I.go)}</button></div>`,
+ withdraw:()=>top('slim','home',`${sum(true)}${quick(WD)}`,'wd')
+  +`<div class="in fitp"><h2>${t().payT}</h2><div class="kept"><button data-saved="1">TeleBirr · 1234567890</button></div><div class="f">${field('pid',t().pid)}<label>${t().bank}<select id="bank${k}" data-f="bank"><option value="">${t().pick}</option>${BANKS.map(b=>`<option ${b===s.bank?'selected':''}>${b}</option>`).join('')}</select></label>${field('name',t().name)}${field('acc',t().acc,'','numeric')}</div><button class="go" data-to="payers" ${okWd()?'':'disabled'}>${t().seeW}${ic(I.go)}</button>${own()}${line()}</div>`,
  payers:()=>payers(false),toobig:()=>payers(true),
  empty:()=>depTop()+`<div class="in"><div class="none"><h2>${t().eT}</h2><p>${t().eD}</p></div>${off()}</div>`,
  loading:()=>depTop()+`<div class="in"><h2 role="status">${t().load}</h2><div class="list">${'<div class="wait"></div>'.repeat(6)}</div></div>`};
@@ -218,7 +251,7 @@ function mount(el,page,saved){
  // Typing must not redraw the box being typed in, so only what depends on it changes.
  function sync(){const g=el.querySelector('.go');if(g)g.disabled=!(s.page==='deposit'?okDep():okWd());
   el.querySelectorAll('[data-amt]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.amt===s.amt));
-  const m=el.querySelector('.min');if(m){const bad=s.amt>0&&s.amt<200;m.className='min'+(bad?' err':'');m.textContent=bad?t().minE:t().min}}
+  const m=el.querySelector('.min');if(m){const bad=s.amt>0&&s.amt<200;m.className='min'+(bad?' err':'')}}
  function say(kind,id){
   const msg=lang==='am'?'በእውነተኛው ገጽ ቴሌግራም በዚህ መልእክት ይከፈታል፦':'On the real page, Telegram opens with this message:';
   const site=lang==='am'?'በእውነተኛው ገጽ የሳይቱ ማውጫ ይከፈታል።':'On the real page, the site’s withdrawal page opens.';
@@ -230,6 +263,7 @@ function mount(el,page,saved){
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.lang){lang=d.lang;apps.forEach(a=>a.draw())}
   else if(d.amt){s.amt=+d.amt;fill();sync()}
+  else if(d.saved){s.bank='TeleBirr';s.name='Sample Player';s.acc='1234567890';draw()}
   else if(d.say)say(d.say,d.id)
   else if(d.play){s.play=!s.play;draw()}
   else if(d.to){s.toast='';s.play=false;s.page=d.to==='payers'&&s.amt>50000?'toobig':d.to;draw();if(d.to!=='warn'){const y=el.getBoundingClientRect().top;if(y<0)scrollBy(0,y-80)}}};

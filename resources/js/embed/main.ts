@@ -354,7 +354,6 @@ function buildShellHTML(lang: Lang): string {
       <!-- ============ HOME ============ -->
       <div class="screen active" id="screenHome">
         ${topHtml({
-          cls: 'home',
           body: `<div class="count none-on" id="liveCountText">${t.loading}</div>
             <p class="say" data-i18n="intent_question">${t.intent_question}</p>`,
         })}

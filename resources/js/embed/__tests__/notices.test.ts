@@ -164,10 +164,9 @@ describe('player notices on direct payment screens', () => {
 
   it('uses the default Amharic notice labels after changing language', () => {
     data.notices![0] = { ...notice, title: null, body: 'Message. '.repeat(40) };
-    renderAmountScreen(deps);
     setLang('am');
     renderHomeExtras(deps);
-    const board = shadow.querySelector('#screenAmount .player-notice-board')!;
+    const board = shadow.querySelector('#noticeWrap .player-notice-board')!;
     expect(board).toHaveAttribute('aria-label', 'ማስታወቂያ');
     expect(board.querySelector('summary')).toHaveTextContent('ተጨማሪ ያንብቡ');
   });
