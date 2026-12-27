@@ -16,8 +16,8 @@ import { FACE, bankNames, renderCard, renderEmpty } from './card';
 import { fetchPair, syncLogin, displayOrder } from './pairing';
 import {
   DOTS,
-  amountBoxHtml,
-  changeRow,
+  amountRowHtml,
+  chosenRow,
   fmt,
   icon,
   isPlayable,
@@ -25,8 +25,6 @@ import {
   paint,
   quickHtml,
   readAmount,
-  saidAmount,
-  sentence,
   setAmount,
   topHtml,
   videoCardHtml,
@@ -161,7 +159,7 @@ function noticeButtonHtml(label: string | null | undefined, url: string | null |
 /** Refresh only notice boards so polling never resets a player's form. */
 function renderPlayerNoticeBoards(shadow: ShadowRoot, data: PublicAgentsResponse): void {
   const t = I18N[getLang()];
-  const markup = (data.notices ?? []).map((notice) => {
+  const boards = (line: boolean) => (data.notices ?? []).map((notice) => {
     const body = noticeBodyHtml(notice.body);
     const text = new DOMParser()
       .parseFromString(body.replace(/<\/(?:p|li)>|<br\s*\/?>/gi, ' '), 'text/html')
@@ -171,6 +169,15 @@ function renderPlayerNoticeBoards(shadow: ShadowRoot, data: PublicAgentsResponse
     const preview = characters.slice(0, 180).join('') + (isLong ? '…' : '');
     const media = videoStripHtml(t.video_watch, notice.video_url);
     const action = noticeButtonHtml(notice.button_label, notice.button_url);
+    const title = notice.title?.trim();
+    if (line) {
+      return `<article class="notice line player-notice-board" data-notice-id="${notice.id}" aria-label="${esc(t.notice_board)}">
+        <details class="nb-details">
+          <summary>${icon('news', 20)}<span class="nb-snippet">${esc(title ? `${title}: ${preview}` : preview)}</span><b class="nb-close-label">${esc(title || t.notice_board)}</b>${icon('more', 18)}</summary>
+          ${body}${media}${action}
+        </details>
+      </article>`;
+    }
     const content = isLong || media
       ? `<details class="nb-details">
           <summary><span class="nb-snippet">${esc(preview)}</span><span class="nb-more nb-open-label">${t.notice_read_more}</span><span class="nb-more nb-close-label">${t.notice_show_less}</span></summary>
@@ -180,13 +187,16 @@ function renderPlayerNoticeBoards(shadow: ShadowRoot, data: PublicAgentsResponse
     return `<article class="notice player-notice-board" data-notice-id="${notice.id}" aria-label="${esc(t.notice_board)}">
       ${icon('news', 24)}
       <div>
-        <div class="nb-tag">${esc(notice.title || t.notice_board)}</div>
+        <div class="nb-tag">${esc(title || t.notice_board)}</div>
         ${content}
       </div>
     </article>`;
   }).join('');
+  const full = boards(false);
+  const oneLine = boards(true);
 
-  shadow.querySelectorAll('[data-player-notices]').forEach((container) => {
+  shadow.querySelectorAll<HTMLElement>('[data-player-notices]').forEach((container) => {
+    const markup = container.dataset.playerNotices === 'line' ? oneLine : full;
     const expanded = new Set(Array.from(container.querySelectorAll('details[open]'))
       .map((details) => details.closest('[data-notice-id]')?.getAttribute('data-notice-id')));
     if (!paint(container, markup)) return;
@@ -320,11 +330,10 @@ export function renderDepositTop(deps: FlowDeps): void {
   const howto = data.settings.deposit_howto_video_url;
   const video = isPlayable(howto) ? howto : newPlayer ? data.settings.onboarding_video_url : '';
   paint(wrap, topHtml({
-    cls: 'small',
+    title: t.intent_deposit,
     back: 'depask',
     video: videoStripHtml(t.howto_dep_title, video),
-    body: sentence(t.say_deposit, saidAmount(currentDeposit.amount))
-      + changeRow(`${t.player_id_ph} ${currentDeposit.playerId.trim()}`, 'depask'),
+    body: chosenRow(currentDeposit.amount, `ID ${currentDeposit.playerId.trim()}`, 'depask'),
   }));
   wireVideoBoxes(shadow);
 }
@@ -418,21 +427,21 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
   const hasHome = data.settings.withdrawals_enabled !== false;
   wrap.innerHTML = `
     ${topHtml({
-      cls: 'big',
+      title: t.intent_deposit,
       back: hasHome ? 'home' : null,
       video: videoStripHtml(t.howto_dep_title, data.settings.deposit_howto_video_url),
-      body: sentence(t.say_deposit, amountBoxHtml('depAmtInput', t.depask_title, currentDeposit.amount))
+      body: amountRowHtml('depAmtInput', t.depask_title, currentDeposit.amount)
         + `<p class="hint">${t.amount_hint}</p>`
-        + quickHtml(data.settings.deposit_quick_amounts ?? [], 'dep-quick'),
+        + quickHtml(data.settings.deposit_quick_amounts ?? [], 'dep-quick', 'four'),
     })}
-    <div class="in">
-      <div data-player-notices></div>
+    <div class="in fit-page">
       <div class="form">
         ${pair
           ? pidBlockHtml(t, detectedId, 'depPidRetry')
           : pidFieldHtml(t, 'depPidInput', currentDeposit.playerId, !!detectedId, playerIdChips(depIds.slice(0, 4), 'depPidInput'))}
       </div>
       <button type="button" class="go" id="depGo" disabled>${t.depask_see_agents}${icon('go')}</button>
+      <div data-player-notices="line"></div>
     </div>
   `;
 
@@ -617,46 +626,48 @@ export function renderAmountScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
         .filter((id) => !savedIds.includes(id))
         .slice(0, 4 - saved.length);
   const savedHtml = saved.length
-    ? `<div class="stack wide" id="payoutSaved">${saved
+    ? `<div class="saved" id="payoutSaved">${saved
         .map(
           (s, i) =>
-            `<div class="psug" data-sug="${i}"><button type="button" class="psug-use"><b>${esc(s.name)}</b><small>${esc(s.bank)} · ${esc(s.account)}</small>${s.playerId && !pair ? `<small>ID ${esc(s.playerId)}</small>` : ''}</button><button type="button" class="del" data-del="${i}" aria-label="Delete ${esc(s.bank)}">${icon('x', 18)}</button></div>`,
+            `<div class="psug" data-sug="${i}"><button type="button" class="psug-use" aria-label="${esc(`${s.name}, ${s.bank}, ${s.account}`)}"><b>${esc(s.bank)}</b><small>${esc(s.account)}</small></button><button type="button" class="del" data-del="${i}" aria-label="Delete ${esc(s.bank)} ${esc(s.account)}">${icon('x', 16)}</button></div>`,
         )
         .join('')}</div>`
     : '';
 
   const pidHtml = pair
     ? pidBlockHtml(t, detectedId, 'wdPidRetry')
-    : pidFieldHtml(t, 'pfPlayerId', currentWPlayerId, !!detectedId, playerIdChips(wdIdChips, 'pfPlayerId'));
+    : fieldHtml('pfPlayerId', t.player_id_ph, currentWPlayerId, requirePayout ? '' : 'wide');
+  const pidChips = playerIdChips(wdIdChips, 'pfPlayerId');
 
   // The Player ID is always needed to continue, so it is always asked for, also
   // when the admin does not require the bank details.
+  // Accounts saved on this phone come first: one tap fills the whole form.
   const payoutHtml = `
     <h2>${requirePayout ? t.payout_title : t.player_id_ph}</h2>
+    ${savedHtml}
     <div class="form">
       ${pidHtml}
       ${requirePayout
-        ? `<label class="field wide">${t.payout_bank_label}<select class="pf" id="pfBank">${bankOpts}</select></label>
-      ${fieldHtml('pfName', t.payout_name_ph, currentPayout.name, 'wide')}
-      ${fieldHtml('pfAccount', t.payout_account_ph, currentPayout.account, 'wide', 'numeric')}
-      ${savedHtml}`
-        : ''}
+        ? `<label class="field${pair ? ' wide' : ''}">${t.payout_bank_label}<select class="pf" id="pfBank">${bankOpts}</select></label>
+      ${pidChips}
+      ${fieldHtml('pfName', t.payout_name_ph, currentPayout.name)}
+      ${fieldHtml('pfAccount', t.payout_account_ph, currentPayout.account, '', 'numeric')}`
+        : pidChips}
     </div>`;
 
   wrap.innerHTML = `
     ${topHtml({
+      title: t.intent_withdraw,
       back: 'home',
       video: videoStripHtml(t.howto_wd_title, data.settings.withdrawal_howto_video_url),
-      body: sentence(t.say_withdraw, amountBoxHtml('amtInput', t.withdraw_amount_label, currentAmount))
-        + `<p class="min" id="amtHint">${t.withdraw_min_prefix} ${fmt(min)} ETB</p>`
-        + `<p class="hint">${t.amount_hint}</p>`
-        + quickHtml(data.settings.withdrawal_quick_amounts ?? [], 'wq', 'three'),
+      body: amountRowHtml('amtInput', t.withdraw_amount_label, currentAmount, `<small class="min" id="amtHint">${t.withdraw_min_prefix} ${fmt(min)}</small>`)
+        + quickHtml(data.settings.withdrawal_quick_amounts ?? [], 'wq'),
     })}
-    <div class="in">
-      <div data-player-notices></div>
+    <div class="in fit-page">
       ${payoutHtml}
-      ${ownAgentHtml(t, 'ownAgentBtn')}
       <button type="button" class="go" id="amtGo" disabled>${t.withdraw_see_agents}${icon('go')}</button>
+      ${ownAgentHtml(t, 'ownAgentBtn')}
+      <div data-player-notices="line"></div>
     </div>
   `;
 
@@ -697,13 +708,7 @@ export function renderAmountScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
     currentAmount = readAmount(input);
     markQuick(wrap, currentAmount);
     const amountOk = currentAmount >= min;
-    if (currentAmount > 0 && currentAmount < min) {
-      hint.textContent = `${t.withdraw_min_error} ${fmt(min)} ETB`;
-      hint.classList.add('err');
-    } else {
-      hint.textContent = `${t.withdraw_min_prefix} ${fmt(min)} ETB`;
-      hint.classList.remove('err');
-    }
+    hint.classList.toggle('err', currentAmount > 0 && !amountOk);
     go.disabled = !(amountOk && payoutComplete());
   };
 
@@ -950,10 +955,10 @@ function paintResults(
 
   wrap.innerHTML = `
     ${topHtml({
-      cls: 'small',
+      title: t.intent_withdraw,
       back: 'amount',
       video: videoStripHtml(t.howto_wd_title, data.settings.withdrawal_howto_video_url),
-      body: sentence(t.say_withdraw, saidAmount(amount)) + changeRow(currentPayout.bank, 'amount'),
+      body: chosenRow(amount, currentPayout.bank, 'amount'),
     })}
     <div class="in">
       <div data-player-notices></div>

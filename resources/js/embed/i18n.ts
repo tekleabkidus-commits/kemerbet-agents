@@ -28,7 +28,6 @@ export interface Translations {
   intent_withdraw_desc: string;
   withdraw_amount_label: string;
   withdraw_min_prefix: string;
-  withdraw_min_error: string;
   withdraw_see_agents: string;
   withdraw_own_agent: string;
   withdraw_own_agent_desc: string;
@@ -62,8 +61,7 @@ export interface Translations {
   notice_board: string;
   notice_read_more: string;
   notice_show_less: string;
-  say_deposit: string;
-  say_withdraw: string;
+  birr: string;
   amount_hint: string;
   video_watch: string;
   payout_bank_label: string;
@@ -80,8 +78,7 @@ export interface Translations {
 
 export const I18N: Record<Lang, Translations> = {
   am: {
-    say_deposit: '{amount} ብር ማስገባት እፈልጋለሁ',
-    say_withdraw: '{amount} ብር ማውጣት እፈልጋለሁ',
+    birr: 'ብር',
     amount_hint: 'መጠኑን ይጻፉ ወይም ከታች ይምረጡ',
     video_watch: 'ቪዲዮውን ይመልከቱ',
     payout_bank_label: 'ባንክ',
@@ -111,7 +108,6 @@ export const I18N: Record<Lang, Translations> = {
     intent_withdraw_desc: 'መጠን ያስገቡ፣ የሚከፍሉ ኤጀንቶች ይታያሉ',
     withdraw_amount_label: 'ምን ያህል ማውጣት ይፈልጋሉ?',
     withdraw_min_prefix: 'ዝቅተኛ',
-    withdraw_min_error: 'ዝቅተኛው መጠን',
     withdraw_see_agents: 'የሚከፍሉ ኤጀንቶችን ይመልከቱ',
     withdraw_own_agent: 'የራሴ ኤጀንት',
     withdraw_own_agent_desc: 'በቀጥታ በሳይቱ ላይ ያውጡ',
@@ -155,8 +151,7 @@ export const I18N: Record<Lang, Translations> = {
     pid_retry: 'እንደገና ሞክር',
   },
   en: {
-    say_deposit: 'I want to deposit {amount} ETB',
-    say_withdraw: 'I want to withdraw {amount} ETB',
+    birr: 'ETB',
     amount_hint: 'Type an amount or choose below',
     video_watch: 'Watch the video',
     payout_bank_label: 'Bank',
@@ -185,8 +180,7 @@ export const I18N: Record<Lang, Translations> = {
     intent_withdraw: 'Withdraw',
     intent_withdraw_desc: 'Enter an amount, see agents who can pay it',
     withdraw_amount_label: 'How much do you want to withdraw?',
-    withdraw_min_prefix: 'Minimum',
-    withdraw_min_error: 'Minimum is',
+    withdraw_min_prefix: 'Min',
     withdraw_see_agents: 'See agents who can pay this',
     withdraw_own_agent: 'My own agent',
     withdraw_own_agent_desc: 'withdraw directly on the site',

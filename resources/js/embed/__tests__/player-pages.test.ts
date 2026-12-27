@@ -215,7 +215,7 @@ describe('amount box', () => {
   it('keeps the amount when the player goes back with Change, and clears it from Home', async () => {
     await open(response());
     toDepositList('700');
-    tap('#screenDeposit .change button');
+    tap('#screenDeposit .chosen button');
     expect($<HTMLInputElement>('#depAmtInput').value).toBe('700');
     tap('#screenDepAsk [data-nav="home"]');
     tap('[data-intent-choice="deposit"]');
@@ -228,7 +228,7 @@ describe('deposit', () => {
   it('opens Telegram with the amount and Player ID and counts one deposit click', async () => {
     await open(response());
     toDepositList('1500');
-    expect($('#depTop')).toHaveTextContent('I want to deposit 1,500 ETB');
+    expect($('#depTop')).toHaveTextContent('1,500 ETB');
     expect($('#liveHeading')).toHaveTextContent('2 agents online');
     const link = $<HTMLAnchorElement>('#liveGrid [data-agent-id="1"]');
     link.addEventListener('click', (e) => e.preventDefault());
@@ -263,7 +263,7 @@ describe('withdrawal', () => {
   it('lists only agents who can pay the amount', async () => {
     await open(response());
     toResults('5000');
-    expect(active()).toHaveTextContent('I want to withdraw 5,000 ETB');
+    expect(active()).toHaveTextContent('5,000 ETB');
     expect(active()).toHaveTextContent('W-ONE');
     expect(active()).not.toHaveTextContent('W-TWO');
   });
@@ -293,6 +293,30 @@ describe('withdrawal', () => {
     expect($<HTMLButtonElement>('#amtGo').disabled).toBe(false);
   });
 
+  it('still offers accounts saved before the redesign, above the form', async () => {
+    // Exactly what the old widget stored, the oldest entry without a Player ID.
+    localStorage.setItem('kemerbet_payout_accounts', JSON.stringify([
+      { name: 'Old Player', bank: 'TeleBirr', account: '111', playerId: 'P777', ts: 2 },
+      { name: 'Older Player', bank: 'TeleBirr', account: '222', ts: 1 },
+    ]));
+    await open(response());
+    tap('[data-intent-choice="withdraw"]');
+    const saved = $('#payoutSaved');
+    expect(saved.querySelectorAll('.psug')).toHaveLength(2);
+    expect(saved).toHaveTextContent('111');
+    expect(saved).toHaveTextContent('222');
+    expect(saved.compareDocumentPosition($('#pfPlayerId')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    type('#amtInput', '5000');
+    tap('[data-sug="0"] .psug-use');
+    expect($<HTMLInputElement>('#pfName').value).toBe('Old Player');
+    expect($<HTMLSelectElement>('#pfBank').value).toBe('TeleBirr');
+    expect($<HTMLInputElement>('#pfAccount').value).toBe('111');
+    expect($<HTMLInputElement>('#pfPlayerId').value).toBe('P777');
+    tap('#amtGo');
+    expect(active().id).toBe('screenResults');
+    expect(JSON.parse(localStorage.getItem('kemerbet_payout_accounts')!)).toHaveLength(2);
+  });
+
   it('keeps the amount when a saved account is deleted', async () => {
     localStorage.setItem('kemerbet_payout_accounts', JSON.stringify([{ name: 'Sample Player', bank: 'TeleBirr', account: '000', ts: 1 }]));
     await open(response());
@@ -306,6 +330,23 @@ describe('withdrawal', () => {
   });
 });
 
+describe('short pages', () => {
+  it('names the page instead of using the sentence, and keeps notices to one line under the button', async () => {
+    const d = response();
+    d.notices = [{ id: 9, title: 'Hello', body: 'Check your Player ID.', priority: 'info', video_url: null }];
+    await open(d);
+    for (const [choice, name, button] of [['deposit', 'Deposit', '#depGo'], ['withdraw', 'Withdraw', '#amtGo']]) {
+      tap(`[data-intent-choice="${choice}"]`);
+      expect(active().querySelector('.ttl')).toHaveTextContent(name);
+      expect(active()).not.toHaveTextContent('I want to');
+      const notice = active().querySelector('.notice.line')!;
+      expect(notice.querySelector('summary')).toHaveTextContent('Hello: Check your Player ID.');
+      expect($(button).compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      active().querySelector<HTMLElement>('[data-nav="home"]')!.click();
+    }
+  });
+});
+
 describe('language and settings', () => {
   it('switches the open page and keeps what was typed', async () => {
     await open(response());
@@ -313,7 +354,7 @@ describe('language and settings', () => {
     type('#depAmtInput', '1200');
     type('#depPidInput', 'P123');
     tap('#screenDepAsk [data-lang="am"]');
-    expect(active()).toHaveTextContent('ማስገባት እፈልጋለሁ');
+    expect(active()).toHaveTextContent('መጠኑን ይጻፉ ወይም ከታች ይምረጡ');
     expect(active()).toHaveTextContent('እንዴት ገንዘብ ማስገባት እንደሚቻል');
     expect($<HTMLInputElement>('#depAmtInput').value).toBe('1,200');
     expect($<HTMLInputElement>('#depPidInput').value).toBe('P123');
