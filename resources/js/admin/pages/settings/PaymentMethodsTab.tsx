@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '@/api';
 import Modal from '@/components/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
+import { Toggle, ToggleRow } from '@/components/Toggle';
 
 // --- Types ---
 
@@ -48,73 +49,28 @@ function MethodRow({
     onDelete: () => void;
 }) {
     return (
-        <tr style={!method.is_active ? { opacity: 0.6 } : undefined}>
+        <tr>
             <td>
-                <div className="order-handle-wrap">
-                    <button
-                        className="order-arrow"
-                        disabled={isFirst}
-                        onClick={onMoveUp}
-                        title="Move up"
-                    >
-                        ▲
-                    </button>
-                    <button
-                        className="order-arrow"
-                        disabled={isLast}
-                        onClick={onMoveDown}
-                        title="Move down"
-                    >
-                        ▼
-                    </button>
+                <div className="filter-row">
+                    <button className="icon-btn" disabled={isFirst} onClick={onMoveUp} title="Move up"><ChevronUp size={18} /></button>
+                    <button className="icon-btn" disabled={isLast} onClick={onMoveDown} title="Move down"><ChevronDown size={18} /></button>
                 </div>
             </td>
+            <td><strong>{method.display_name}</strong></td>
+            <td className="hide-phone">{method.agents_count} agent{method.agents_count !== 1 ? 's' : ''}</td>
             <td>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div className="method-icon">
-                        {method.icon_url ? (
-                            <img src={method.icon_url} alt="" style={{ width: 20, height: 20 }} />
-                        ) : (
-                            '💳'
-                        )}
-                    </div>
-                    <div>
-                        <div style={{ fontWeight: 700, fontSize: '.9rem' }}>{method.display_name}</div>
-                    </div>
-                </div>
+                <Toggle label={method.is_active ? 'Turn off' : 'Turn on'} value={method.is_active} onChange={onToggleActive} />
             </td>
-            <td><code className="slug-code">{method.slug}</code></td>
-            <td>
-                {method.is_active ? (
-                    <span className="status-pill success">Active</span>
-                ) : (
-                    <span className="status-pill warning">Disabled</span>
-                )}
-            </td>
-            <td><strong>{method.agents_count} agent{method.agents_count !== 1 ? 's' : ''}</strong></td>
-            <td>&mdash;</td>
             <td>
                 <div className="cell-actions">
-                    {!method.is_active && (
-                        <button className="icon-btn" title="Re-enable" style={{ color: 'var(--green)' }} onClick={onToggleActive}>
-                            ▶
-                        </button>
-                    )}
-                    <button className="icon-btn" title="Edit" onClick={onEdit}>
-                        ✎
-                    </button>
-                    {method.is_active && (
-                        <button className="icon-btn" title="Deactivate" onClick={onToggleActive}>
-                            ⏸
-                        </button>
-                    )}
+                    <button className="icon-btn" title="Edit" onClick={onEdit}><Pencil size={16} /></button>
                     <button
                         className="icon-btn danger"
-                        title={method.agents_count > 0 ? 'Cannot delete: linked to agents' : 'Delete'}
+                        title={method.agents_count > 0 ? 'Cannot delete: agents use it' : 'Delete'}
                         onClick={onDelete}
                         disabled={method.agents_count > 0}
                     >
-                        ×
+                        <Trash2 size={16} />
                     </button>
                 </div>
             </td>
@@ -124,7 +80,7 @@ function MethodRow({
 
 // --- Main Component ---
 
-export default function PaymentMethodsPage() {
+export default function PaymentMethodsTab() {
     const [methods, setMethods] = useState<PaymentMethod[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -280,27 +236,12 @@ export default function PaymentMethodsPage() {
         }
     }
 
-    // --- Derived ---
-
-    const activeCount = methods.filter((m) => m.is_active).length;
-
     // --- Render ---
 
     return (
         <>
-            {/* Page Header */}
-            <div className="page-head">
-                <div>
-                    <h1>Payment Methods</h1>
-                    <div className="subtitle">Manage the master list of payment methods that agents can support</div>
-                </div>
-                <div className="page-actions">
-                    <button className="btn btn-primary" onClick={openAddModal}>+ Add Method</button>
-                </div>
-            </div>
-
             {error && (
-                <div className="dash-error" style={{ marginBottom: 20 }}>
+                <div className="dash-error">
                     <span>{error}</span>
                     <button className="btn btn-sm btn-danger" onClick={fetchMethods}>Retry</button>
                 </div>
@@ -309,12 +250,8 @@ export default function PaymentMethodsPage() {
             {/* Main Panel */}
             <div className="panel">
                 <div className="panel-head">
-                    <div className="panel-title">
-                        All Methods{' '}
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: '.82rem' }}>
-                            &middot; {methods.length} total &middot; {activeCount} active
-                        </span>
-                    </div>
+                    <h2 className="panel-title">Payment methods</h2>
+                    <button className="btn btn-primary btn-sm" onClick={openAddModal}><Plus size={16} /> Add method</button>
                 </div>
 
                 {loading ? (
@@ -323,23 +260,19 @@ export default function PaymentMethodsPage() {
                     </div>
                 ) : methods.length === 0 ? (
                     <div className="empty-state">
-                        <div className="icon">&#9675;</div>
                         <h3>No payment methods</h3>
                         <p>Add a payment method to get started.</p>
                     </div>
                 ) : (
-                    <>
                         <div className="table-wrap">
                             <table className="table">
                                 <thead>
                                     <tr>
-                                        <th style={{ width: 50 }}>Order</th>
+                                        <th>Order</th>
                                         <th>Method</th>
-                                        <th>Slug</th>
-                                        <th>Status</th>
-                                        <th>Used by</th>
-                                        <th>Total clicks</th>
-                                        <th style={{ textAlign: 'right' }}>Actions</th>
+                                        <th className="hide-phone">Used by</th>
+                                        <th>On</th>
+                                        <th />
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -359,16 +292,6 @@ export default function PaymentMethodsPage() {
                                 </tbody>
                             </table>
                         </div>
-                        <div style={{
-                            padding: '14px 18px',
-                            borderTop: '1px solid var(--border)',
-                            fontSize: '.78rem',
-                            color: 'var(--text-dim)',
-                            background: 'var(--bg-elev-1)',
-                        }}>
-                            &#128161; Use the ▲▼ arrows to reorder. Order controls how methods appear on agent cards.
-                        </div>
-                    </>
                 )}
             </div>
 
@@ -376,8 +299,7 @@ export default function PaymentMethodsPage() {
             <Modal
                 isOpen={modalOpen}
                 onClose={closeModal}
-                title={editingMethod ? 'Edit Payment Method' : 'Add Payment Method'}
-                subtitle="Available to all agents to select"
+                title={editingMethod ? 'Edit payment method' : 'Add payment method'}
                 size="small"
                 showCloseButton={!isSaving}
                 footer={
@@ -398,7 +320,7 @@ export default function PaymentMethodsPage() {
                 <div className="form-grid">
                     <div className="form-row">
                         <label className="form-label">
-                            Display Name<span className="req">*</span>
+                            Name<span className="req">*</span>
                         </label>
                         <input
                             type="text"
@@ -412,7 +334,7 @@ export default function PaymentMethodsPage() {
 
                     <div className="form-row">
                         <label className="form-label">
-                            Slug<span className="req">*</span>
+                            Short code<span className="req">*</span>
                             {' '}<span className="hint">lowercase, underscores only</span>
                         </label>
                         <input
@@ -421,11 +343,10 @@ export default function PaymentMethodsPage() {
                             value={formSlug}
                             onChange={(e) => { setSlugTouched(true); setFormSlug(e.target.value); }}
                             placeholder="hibret_bank"
-                            style={{ fontFamily: "'SF Mono', ui-monospace, monospace" }}
                             disabled={!!editingMethod}
                         />
                         {editingMethod && (
-                            <div className="form-help">Slug cannot be changed after creation</div>
+                            <div className="form-help">The code cannot be changed later</div>
                         )}
                     </div>
 
@@ -443,38 +364,7 @@ export default function PaymentMethodsPage() {
                     </div>
 
                     <div className="form-row">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0' }}>
-                            <div>
-                                <div style={{ fontWeight: 700, fontSize: '.85rem' }}>Active</div>
-                                <div style={{ fontSize: '.74rem', color: 'var(--text-dim)' }}>Available for agents to select</div>
-                            </div>
-                            <button
-                                type="button"
-                                className={`toggle ${formActive ? 'on' : ''}`}
-                                onClick={() => setFormActive(!formActive)}
-                                style={{
-                                    width: 40,
-                                    height: 22,
-                                    borderRadius: 11,
-                                    border: 'none',
-                                    background: formActive ? 'var(--green)' : 'var(--bg-elev-2)',
-                                    position: 'relative',
-                                    cursor: 'pointer',
-                                    transition: 'background .2s',
-                                }}
-                            >
-                                <span style={{
-                                    position: 'absolute',
-                                    top: 2,
-                                    left: formActive ? 20 : 2,
-                                    width: 18,
-                                    height: 18,
-                                    borderRadius: '50%',
-                                    background: '#fff',
-                                    transition: 'left .2s',
-                                }} />
-                            </button>
-                        </div>
+                        <ToggleRow title="On" desc="Agents can use this method" value={formActive} onChange={setFormActive} />
                     </div>
 
                     {saveError && (
@@ -488,7 +378,7 @@ export default function PaymentMethodsPage() {
                 isOpen={!!deletingMethod}
                 onClose={() => setDeletingMethod(null)}
                 onConfirm={handleDelete}
-                title="Delete Payment Method"
+                title="Delete payment method"
                 message={`Are you sure you want to delete "${deletingMethod?.display_name}"? This action cannot be undone.`}
                 confirmLabel="Delete"
                 confirmStyle="danger"

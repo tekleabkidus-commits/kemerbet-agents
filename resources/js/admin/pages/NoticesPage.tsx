@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '@/api';
 import Modal from '@/components/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
+import { Toggle, ToggleRow } from '@/components/Toggle';
 import NoticeRichText from '@/components/NoticeRichText';
 import { hasNoticeHtml, sanitizeNoticeHtml } from '@agent/noticeHtml';
 
@@ -58,7 +59,7 @@ const STATUS_LABELS: Record<Notice['status'], string> = {
 function StatusBadge({ status }: { status: Notice['status'] }) {
     if (status === 'scheduled') {
         return (
-            <span className="status-pill" style={{ background: 'var(--gold-bg)', color: 'var(--gold)' }}>
+            <span className="status-pill warning">
                 {STATUS_LABELS[status]}
             </span>
         );
@@ -70,44 +71,12 @@ function StatusBadge({ status }: { status: Notice['status'] }) {
 function PriorityBadge({ priority }: { priority: Notice['priority'] }) {
     if (priority === 'urgent') {
         return (
-            <span className="status-pill" style={{ background: 'var(--gold-bg)', color: 'var(--gold)' }}>
+            <span className="status-pill warning">
                 Urgent
             </span>
         );
     }
     return <span className="status-pill offline">Info</span>;
-}
-
-function ToggleSwitch({ on, onClick, title }: { on: boolean; onClick: () => void; title?: string }) {
-    return (
-        <button
-            type="button"
-            className={`toggle ${on ? 'on' : ''}`}
-            onClick={onClick}
-            title={title}
-            style={{
-                width: 40,
-                height: 22,
-                borderRadius: 11,
-                border: 'none',
-                background: on ? 'var(--green)' : 'var(--bg-elev-2)',
-                position: 'relative',
-                cursor: 'pointer',
-                transition: 'background .2s',
-            }}
-        >
-            <span style={{
-                position: 'absolute',
-                top: 2,
-                left: on ? 20 : 2,
-                width: 18,
-                height: 18,
-                borderRadius: '50%',
-                background: '#fff',
-                transition: 'left .2s',
-            }} />
-        </button>
-    );
 }
 
 // --- Main Component ---
@@ -305,15 +274,14 @@ export default function NoticesPage() {
             <div className="page-head">
                 <div>
                     <h1>Notices</h1>
-                    <div className="subtitle">Post announcements for players and agents</div>
                 </div>
                 <div className="page-actions">
-                    <button className="btn btn-primary" onClick={openAddModal}>+ New Notice</button>
+                    <button className="btn btn-primary" onClick={openAddModal}><Plus size={18} /> New notice</button>
                 </div>
             </div>
 
             {error && (
-                <div className="dash-error" style={{ marginBottom: 20 }}>
+                <div className="dash-error">
                     <span>{error}</span>
                     <button className="btn btn-sm btn-danger" onClick={fetchNotices}>Retry</button>
                 </div>
@@ -322,12 +290,7 @@ export default function NoticesPage() {
             {/* Main Panel */}
             <div className="panel">
                 <div className="panel-head">
-                    <div className="panel-title">
-                        All Notices{' '}
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 600, fontSize: '.82rem' }}>
-                            &middot; {notices.length} total &middot; {activeCount} live now
-                        </span>
-                    </div>
+                    <h2 className="panel-title">{activeCount} showing now</h2>
                 </div>
 
                 {loading ? (
@@ -336,7 +299,6 @@ export default function NoticesPage() {
                     </div>
                 ) : notices.length === 0 ? (
                     <div className="empty-state">
-                        <div className="icon">&#128227;</div>
                         <h3>No notices</h3>
                         <p>Post a notice for players, agents, or both.</p>
                     </div>
@@ -346,43 +308,37 @@ export default function NoticesPage() {
                             <thead>
                                 <tr>
                                     <th>Notice</th>
-                                    <th>Priority</th>
-                                    <th>Status</th>
-                                    <th>Enabled</th>
-                                    <th style={{ textAlign: 'right' }}>Actions</th>
+                                    <th className="hide-phone">Priority</th>
+                                    <th className="hide-phone">Status</th>
+                                    <th>On</th>
+                                    <th />
                                 </tr>
                             </thead>
                             <tbody>
                                 {notices.map((n) => (
-                                    <tr key={n.id} style={n.status !== 'active' ? { opacity: 0.7 } : undefined}>
+                                    <tr key={n.id}>
                                         <td>
                                             {n.title && (
-                                                <div style={{ fontWeight: 700, fontSize: '.9rem' }}>{n.title}</div>
+                                                <strong>{n.title}</strong>
                                             )}
-                                            <div style={{ color: 'var(--text-muted)', fontSize: '.82rem' }}>
+                                            <div className="toggle-desc">
                                                 {previewBody(n.body)}
                                             </div>
                                         </td>
-                                        <td><PriorityBadge priority={n.priority} /></td>
-                                        <td><StatusBadge status={n.status} /></td>
+                                        <td className="hide-phone"><PriorityBadge priority={n.priority} /></td>
+                                        <td className="hide-phone"><StatusBadge status={n.status} /></td>
                                         <td>
-                                            <ToggleSwitch
-                                                on={n.is_active}
-                                                onClick={() => handleToggle(n)}
-                                                title={n.is_active ? 'Turn off' : 'Turn on'}
-                                            />
+                                            <Toggle label={n.is_active ? 'Turn off' : 'Turn on'} value={n.is_active} onChange={() => handleToggle(n)} />
                                         </td>
                                         <td>
                                             <div className="cell-actions">
-                                                <button className="icon-btn" title="Edit" onClick={() => openEditModal(n)}>
-                                                    ✎
+                                                <button className="icon-btn" title="Edit" onClick={() => openEditModal(n)}><Pencil size={16} />
                                                 </button>
                                                 <button
                                                     className="icon-btn danger"
                                                     title="Delete"
                                                     onClick={() => { setDeleteError(null); setDeletingNotice(n); }}
-                                                >
-                                                    ×
+                                                ><Trash2 size={16} />
                                                 </button>
                                             </div>
                                         </td>
@@ -398,7 +354,7 @@ export default function NoticesPage() {
             <Modal
                 isOpen={modalOpen}
                 onClose={closeModal}
-                title={editingNotice ? 'Edit Notice' : 'New Notice'}
+                title={editingNotice ? 'Edit notice' : 'New notice'}
                 subtitle="Choose the audience and how agents see this notice"
                 size="wide"
                 showCloseButton={!isSaving}
@@ -577,15 +533,9 @@ export default function NoticesPage() {
                                     onChange={(e) => setFormPopupRadius(Number(e.target.value))}
                                 />
                             </label>
-                            <div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' }}>
-                                    <span>Background overlay</span>
-                                    <ToggleSwitch on={formPopupOverlay} onClick={() => setFormPopupOverlay(!formPopupOverlay)} />
-                                </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' }}>
-                                    <span>&quot;Don&apos;t show again&quot; checkbox</span>
-                                    <ToggleSwitch on={formPopupNever} onClick={() => setFormPopupNever(!formPopupNever)} />
-                                </div>
+                            <div className="form-grid">
+                                <ToggleRow title="Dark background behind it" value={formPopupOverlay} onChange={setFormPopupOverlay} />
+                                <ToggleRow title="“Don’t show again” box" value={formPopupNever} onChange={setFormPopupNever} />
                             </div>
                         </div>
                     </div>}
@@ -616,13 +566,7 @@ export default function NoticesPage() {
                     </div>
 
                     <div className="form-row">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0' }}>
-                            <div>
-                                <div style={{ fontWeight: 700, fontSize: '.85rem' }}>Active</div>
-                                <div style={{ fontSize: '.74rem', color: 'var(--text-dim)' }}>Visible to the selected audience (within schedule)</div>
-                            </div>
-                            <ToggleSwitch on={formActive} onClick={() => setFormActive(!formActive)} />
-                        </div>
+                        <ToggleRow title="On" desc="Show it, within the dates below" value={formActive} onChange={setFormActive} />
                     </div>
 
                     <div className="form-row">

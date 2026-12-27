@@ -6,7 +6,22 @@
 
 `SessionMinutesCalculator` now replays an agent's events as one timeline, so no minute is counted twice and future minutes are never counted. Going online while already live is logged as `extended`, not as a new session. Admin disable, token regeneration and deletion end the session. Past `daily_stats` rows still hold the old values and have not been recalculated.
 
-Proposed, not approved: Kemer-colored redesign in `docs/mockups/kemer-redesign.html` (sample data). No page has been changed yet.
+## Back office redesign (2026-12-27, awaiting Kidus's review)
+
+Only the back office changed. The agent page and the player pages look the same as before.
+
+- One look in the Kemer colors (green menu, navy cards, yellow main buttons), with a bottom menu on phones. The light/dark switch is gone.
+- Five pages: **Home** (today's numbers, is the work shared fairly, needs attention), **Agents**, **Reports** (Agents, Players, Withdrawals, Activity), **Notices**, **Settings** (Deposits, Withdrawals, Agent list, Payment methods, Website, Password). Old links redirect to the matching tab.
+- Removed from the screens: disabled Export CSV buttons, "coming later" placeholders, pin report, second leaderboard, all-time records, funnel, repeat clickers, agent and hour filters on reports, and three settings nothing reads (`agent_hide_after_hours`, `public_refresh_interval_seconds`, `warn_on_offline_click`). Their API keys and endpoints still exist.
+- Fixed: the bank and amount boxes in Settings no longer swallow commas and new lines.
+
+Counting fixes:
+
+- Withdrawal clicks were counted as deposits. `ClickEvent::deposits()` now defines a deposit click everywhere.
+- Withdrawal reports used UTC days (3 hours off); they now use Ethiopian days.
+- The widget's `partial` click source was rejected, so requests above every agent's limit were never recorded. It is now accepted.
+
+Still open: `getTodayMetrics` on the agent page uses UTC bounds, past `daily_stats` rows are not recalculated, and the fair-turns idea is not built. New designs for the player pages are mockups only until Kidus picks one.
 
 ## Inline player notices and agent display choice (2026-12-21)
 

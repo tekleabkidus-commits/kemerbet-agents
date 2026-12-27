@@ -2,10 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import PaymentMethodsPage from '../pages/PaymentMethodsPage';
-
-// Mock CSS
-vi.mock('../../../../css/dashboard.css', () => ({}));
+import PaymentMethodsTab from '../pages/settings/PaymentMethodsTab';
 
 // Mock api
 vi.mock('@/api', () => ({
@@ -38,7 +35,7 @@ function setupMocks() {
 function renderPage() {
     return render(
         <MemoryRouter>
-            <PaymentMethodsPage />
+            <PaymentMethodsTab />
         </MemoryRouter>,
     );
 }
@@ -47,7 +44,7 @@ beforeEach(() => {
     vi.clearAllMocks();
 });
 
-describe('PaymentMethodsPage', () => {
+describe('PaymentMethodsTab', () => {
     // 1. Renders list of methods from API
     it('renders list of methods from API', async () => {
         setupMocks();
@@ -60,7 +57,6 @@ describe('PaymentMethodsPage', () => {
 
         expect(screen.getByText('M-Pesa')).toBeInTheDocument();
         expect(screen.getByText('Wegagen Bank')).toBeInTheDocument();
-        expect(screen.getByText('telebirr')).toBeInTheDocument();
         expect(screen.getByText('26 agents')).toBeInTheDocument();
     });
 
@@ -75,9 +71,9 @@ describe('PaymentMethodsPage', () => {
             expect(screen.getByText('TeleBirr')).toBeInTheDocument();
         });
 
-        await user.click(screen.getByText('+ Add Method'));
+        await user.click(screen.getByText('Add method'));
 
-        expect(screen.getByText('Add Payment Method')).toBeInTheDocument();
+        expect(screen.getByText('Add payment method')).toBeInTheDocument();
         expect(screen.getByPlaceholderText('e.g., Hibret Bank')).toBeInTheDocument();
     });
 
@@ -130,8 +126,8 @@ describe('PaymentMethodsPage', () => {
             expect(screen.getByText('TeleBirr')).toBeInTheDocument();
         });
 
-        // Click the deactivate button (⏸) on TeleBirr row
-        const deactivateBtn = screen.getAllByTitle('Deactivate')[0];
+        // First row is TeleBirr
+        const deactivateBtn = screen.getAllByTitle('Turn off')[0];
         await user.click(deactivateBtn);
 
         await waitFor(() => {
