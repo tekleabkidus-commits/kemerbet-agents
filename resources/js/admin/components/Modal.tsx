@@ -103,6 +103,9 @@ export default function Modal({
             <div
                 className={`modal ${size === 'small' ? 'modal-small' : ''} ${size === 'wide' ? 'modal-wide' : ''}`}
                 ref={modalRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label={title}
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="modal-header">

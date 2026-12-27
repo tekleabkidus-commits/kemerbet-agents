@@ -1,6 +1,41 @@
 # Project State — Kemerbet Agents
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-27
+
+## Player pages redesign (2026-12-27, merged to main)
+
+Kidus chose option 5 ("Sentence") and asked for it on the real player pages. The mockup is `docs/mockups/player-pages.html`; it replaces `docs/mockups/public-agents-block.html` and the older public-page design locks in `CLAUDE.md` (dark navy, green and gold, breathing cards, badges).
+
+- **Amount:** typed inside the sentence "I want to deposit [amount] ETB", in a white box with a blinking cursor and a pencil, with the ready amounts below it. "Change" on the next page keeps the amount.
+- **Videos:** Home shows only the withdrawal video, as a big card. Every other page starts with a thin strip: the deposit video on deposit pages, the withdrawal video on withdrawal pages. No video link, no box. The admin's "video for new players" appears on the deposit list only when there is no deposit video.
+- **Notices** stay on every page, now below the video.
+- **Unchanged:** the API, click tracking, Telegram messages, agent order, pair rule, withdrawal deep link, and the agent page.
+- **Fixed on the way:** the minute refresh no longer stops a playing video; the language switch now also changes the open page and keeps what was typed; a tap before the first load no longer opens an empty page; the Player ID is always asked for on the withdrawal page (it was required but not shown when bank details are optional).
+
+**Code:** `resources/js/embed/ui.ts` (new: icons, yellow top, amount box, videos), `styles.ts`, `flow.ts`, `main.ts`, `render.ts`, `card.ts`, `i18n.ts`; built file `resources/embed-dist/embed.js`.
+**Tests:** `resources/js/embed/__tests__/player-pages.test.ts` (new, runs the whole widget), `notices.test.ts`.
+**Fonts:** Ubuntu if the betting site loads it, otherwise the phone's own font. The KEMER logo is a drawn stand-in until the real logo file is provided.
+
+## Correct online time (2026-12-27, merged to main)
+
+`SessionMinutesCalculator` now replays an agent's events as one timeline, so no minute is counted twice and future minutes are never counted. Going online while already live is logged as `extended`, not as a new session. Admin disable, token regeneration and deletion end the session. Past `daily_stats` rows still hold the old values and have not been recalculated.
+
+## Back office redesign (2026-12-27, merged to main)
+
+Only the back office changed. The agent page and the player pages look the same as before.
+
+- One look in the Kemer colors (green menu, navy cards, yellow main buttons), with a bottom menu on phones. The light/dark switch is gone.
+- Five pages: **Home** (today's numbers, is the work shared fairly, needs attention), **Agents**, **Reports** (Agents, Players, Withdrawals, Activity), **Notices**, **Settings** (Deposits, Withdrawals, Agent list, Payment methods, Website, Password). Old links redirect to the matching tab.
+- Removed from the screens: disabled Export CSV buttons, "coming later" placeholders, pin report, second leaderboard, all-time records, funnel, repeat clickers, agent and hour filters on reports, and three settings nothing reads (`agent_hide_after_hours`, `public_refresh_interval_seconds`, `warn_on_offline_click`). Their API keys and endpoints still exist.
+- Fixed: the bank and amount boxes in Settings no longer swallow commas and new lines.
+
+Counting fixes:
+
+- Withdrawal clicks were counted as deposits. `ClickEvent::deposits()` now defines a deposit click everywhere.
+- Withdrawal reports used UTC days (3 hours off); they now use Ethiopian days.
+- The widget's `partial` click source was rejected, so requests above every agent's limit were never recorded. It is now accepted.
+
+Still open: `getTodayMetrics` on the agent page uses UTC bounds, past `daily_stats` rows are not recalculated, and the fair-turns idea is not built. New designs for the player pages are mockups only until Kidus picks one.
 
 ## Inline player notices and agent display choice (2026-12-21)
 

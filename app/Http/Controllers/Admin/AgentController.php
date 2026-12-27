@@ -81,8 +81,8 @@ class AgentController extends Controller
         $now = now();
         $agentIds = $paginator->getCollection()->pluck('id');
 
-        $clicksToday = ClickEvent::whereIn('agent_id', $agentIds)
-            ->where('click_type', 'deposit')
+        $clicksToday = ClickEvent::deposits()
+            ->whereIn('agent_id', $agentIds)
             ->where('created_at', '>=', $now->copy()->startOfDay())
             ->groupBy('agent_id')
             ->selectRaw('agent_id, COUNT(*) as count')

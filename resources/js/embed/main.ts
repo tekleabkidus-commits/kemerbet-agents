@@ -11,12 +11,14 @@ import {
   getDepositMessage,
   handleRecentMain,
   handleRecentContact,
-  wireVideoBoxes,
+  loadingHtml,
   refreshPairScreens,
+  relocalize,
   detectedPlayerId,
   type FlowDeps,
 } from './flow';
 import { getDeviceId, syncLogin } from './pairing';
+import { icon, topHtml } from './ui';
 import type { Lang, PublicAgentsResponse } from './types';
 
 function getApiBase(container: HTMLElement): string {
@@ -52,13 +54,9 @@ function init(): void {
   const lang = getLang();
   container.setAttribute('lang', lang);
 
-  // Build skeleton DOM (matches mockup HTML structure)
   const wrapper = document.createElement('div');
   wrapper.innerHTML = buildShellHTML(lang);
   shadow.appendChild(wrapper);
-
-  // Apply i18n to static elements
-  applyLang(lang, shadow, container);
 
   // --- Visit tracking (once per browser session) ---
   if (!sessionStorage.getItem('kemerbet_visited')) {
@@ -76,15 +74,7 @@ function init(): void {
   let pendingAgentId: string | null = null;
   let pendingPaymentMethods: string[] | null = null;
   let pollTimer: number | null = null;
-
-  // --- Refresh indicator ---
-  function showRefreshIndicator(): void {
-    const ind = shadow.getElementById('refreshIndicator');
-    if (ind) {
-      ind.classList.add('show');
-      setTimeout(() => ind.classList.remove('show'), 1400);
-    }
-  }
+  let earlyChoice: string | null = null; // tapped before the first load finished
 
   // --- Click tracking (fire-and-forget) ---
   function trackClick(agentId: string, paymentMethods?: string[]): void {
@@ -137,7 +127,6 @@ function init(): void {
 
   // --- Fetch + render ---
   async function fetchAndRender(): Promise<void> {
-    showRefreshIndicator();
     try {
       const res = await fetch(`${apiBase}/api/public/agents?viewer_id=${encodeURIComponent(getDeviceId())}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -145,7 +134,11 @@ function init(): void {
       lastApiData = data;
       renderPage(data, shadow);
       renderHomeExtras(flowDeps);
-      wireVideoBoxes(shadow);
+      if (earlyChoice) {
+        const choice = earlyChoice;
+        earlyChoice = null;
+        if (shadow.getElementById('screenHome')?.classList.contains('active')) chooseIntent(choice);
+      }
       if (data.settings.pair_mode_enabled) {
         // Pair rule: a detected login links this device to the player ID on
         // the server (once per device + ID), and an open deposit list is
@@ -261,34 +254,37 @@ function init(): void {
     }
   });
 
-  // --- Intent choice + recents delegation (Phase 2) ---
+  // --- Intent choice, navigation, recents ---
+  function chooseIntent(choice: string): void {
+    if (!lastApiData) {
+      earlyChoice = choice; // opened as soon as the settings have arrived
+      return;
+    }
+    if (choice === 'withdraw') {
+      renderAmountScreen(flowDeps);
+      showScreen(shadow, 'amount');
+    } else {
+      // Deposit questionnaire first (amount + player ID), then the list.
+      renderDepAskScreen(flowDeps);
+      showScreen(shadow, 'depask');
+    }
+  }
+
   shadow.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
 
     const intentBtn = target.closest('[data-intent-choice]') as HTMLElement | null;
     if (intentBtn) {
-      const choice = intentBtn.dataset.intentChoice;
-      if (choice === 'withdraw') {
-        renderAmountScreen(flowDeps);
-        showScreen(shadow, 'amount');
-      } else {
-        // Deposit questionnaire first (amount + player ID), then the list.
-        renderDepAskScreen(flowDeps);
-        showScreen(shadow, 'depask');
-      }
+      chooseIntent(intentBtn.dataset.intentChoice!);
       return;
     }
 
-    // Back buttons: deposit list -> questionnaire; questionnaire -> home
-    const depBack = target.closest('#screenDeposit [data-nav="home"]') as HTMLElement | null;
-    if (depBack) {
-      renderDepAskScreen(flowDeps);
-      showScreen(shadow, 'depask');
-      return;
-    }
-    const depAskBack = target.closest('#screenDepAsk [data-nav="home"]') as HTMLElement | null;
-    if (depAskBack) {
-      showScreen(shadow, 'home');
+    // Back arrows and "Change" links
+    const nav = target.closest('[data-nav]') as HTMLElement | null;
+    if (nav) {
+      const to = nav.dataset.nav as 'home' | 'depask' | 'amount';
+      if (to === 'depask') renderDepAskScreen(flowDeps, { keepAmount: true });
+      showScreen(shadow, to);
       return;
     }
 
@@ -306,23 +302,18 @@ function init(): void {
   });
 
   // --- Language toggle ---
-  shadow.querySelectorAll('.lang-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const newLang = (btn as HTMLElement).dataset.lang as Lang;
-      setLang(newLang);
-      applyLang(newLang, shadow, container);
-      if (lastApiData) {
-        renderPage(lastApiData, shadow);
-        renderHomeExtras(flowDeps);
-        refreshPairScreens(flowDeps, false);
-        // If the amount screen is currently showing, re-render it in the new
-        // language. (Results re-render whenever re-entered from amount.)
-        if (shadow.getElementById('screenAmount')?.classList.contains('active')) {
-          renderAmountScreen(flowDeps);
-          showScreen(shadow, 'amount');
-        }
-      }
-    });
+  shadow.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('.lang-btn') as HTMLElement | null;
+    if (!btn) return;
+    const newLang = btn.dataset.lang as Lang;
+    setLang(newLang);
+    applyLang(newLang, shadow, container!);
+    if (lastApiData) {
+      renderPage(lastApiData, shadow);
+      renderHomeExtras(flowDeps);
+      refreshPairScreens(flowDeps, false);
+      relocalize(flowDeps);
+    }
   });
 
   // --- Init: fetch + poll ---
@@ -342,103 +333,70 @@ function applyLang(lang: Lang, shadow: ShadowRoot, host: HTMLElement): void {
   shadow.querySelectorAll('.lang-btn').forEach((btn) => {
     const btnEl = btn as HTMLElement;
     btnEl.classList.toggle('active', btnEl.dataset.lang === lang);
+    btnEl.setAttribute('aria-pressed', String(btnEl.dataset.lang === lang));
   });
 }
 
 function buildShellHTML(lang: Lang): string {
   const t = I18N[lang];
   return `
-    <div class="refresh-indicator" id="refreshIndicator">
-      <div class="spinner"></div>
-      <span data-i18n="updating">${t.updating}</span>
-    </div>
-
     <div class="modal-backdrop" id="offlineWarnModal">
-      <div class="modal-warn">
-        <div class="icon-wrap">\u26A0\uFE0F</div>
-        <h3 data-i18n="warn_title">${t.warn_title}</h3>
+      <div class="modal-warn" role="dialog" aria-modal="true" aria-labelledby="warnTitle">
+        <span class="warn">${icon('warn', 34)}</span>
+        <h3 id="warnTitle" data-i18n="warn_title">${t.warn_title}</h3>
         <p data-i18n="warn_desc">${t.warn_desc}</p>
-        <div class="modal-actions">
-          <button class="modal-btn cancel" id="cancelWarnBtn" data-i18n="cancel">${t.cancel}</button>
-          <button class="modal-btn confirm" id="confirmDepositBtn" data-i18n="continue">${t.continue}</button>
-        </div>
+        <button type="button" class="go" id="confirmDepositBtn"><span data-i18n="continue">${t.continue}</span>${icon('send', 20)}</button>
+        <button type="button" class="no" id="cancelWarnBtn" data-i18n="cancel">${t.cancel}</button>
       </div>
     </div>
 
     <div class="agents-wrapper">
-      <div class="topbar">
-        <div class="lang-switcher" role="group" aria-label="Language">
-          <button class="lang-btn${lang === 'am' ? ' active' : ''}" data-lang="am">\u12A0\u121B</button>
-          <button class="lang-btn${lang === 'en' ? ' active' : ''}" data-lang="en">EN</button>
-        </div>
-      </div>
-
       <!-- ============ HOME ============ -->
       <div class="screen active" id="screenHome">
-        <div class="header">
-          <div class="header-logo">
-            <span class="live-indicator"></span>
-            <span id="liveCountText">${t.loading}</span>
+        ${topHtml({
+          cls: 'home',
+          body: `<div class="count none-on" id="liveCountText">${t.loading}</div>
+            <p class="say" data-i18n="intent_question">${t.intent_question}</p>`,
+        })}
+        <div class="in">
+          <button type="button" class="act dep" data-intent-choice="deposit">
+            <b data-i18n="intent_deposit">${t.intent_deposit}</b>
+            <span data-i18n="intent_deposit_desc">${t.intent_deposit_desc}</span>
+            ${icon('down', 44)}
+          </button>
+          <button type="button" class="act wd" data-intent-choice="withdraw">
+            <b data-i18n="intent_withdraw">${t.intent_withdraw}</b>
+            <span data-i18n="intent_withdraw_desc">${t.intent_withdraw_desc}</span>
+            ${icon('up', 34)}
+          </button>
+          <div id="howtoWrap"></div>
+          <!-- player notice board (admin-managed) -->
+          <div id="noticeWrap" data-player-notices></div>
+          <div class="stack" id="recentsWrap" style="display:none">
+            <h2><span data-i18n="recents_title">${t.recents_title}</span><small data-i18n="recents_only_you">${t.recents_only_you}</small></h2>
+            <div class="agent-grid" id="recentsGrid"></div>
           </div>
-          <h1 data-i18n="title">${t.title}</h1>
-          <p data-i18n="subtitle">${t.subtitle}</p>
-        </div>
-
-        <!-- player notice board (admin-managed) -->
-        <div id="noticeWrap" data-player-notices></div>
-        <div id="howtoWrap"></div>
-
-        <!-- intent choice -->
-        <div class="section-title"><h2 id="intentQuestion">${t.intent_question}</h2></div>
-        <div class="intent">
-          <button class="intent-card dep" data-intent-choice="deposit">
-            <span class="ic">\uD83D\uDCB0</span>
-            <b>${t.intent_deposit}</b>
-            <span>${t.intent_deposit_desc}</span>
-          </button>
-          <button class="intent-card wdr" data-intent-choice="withdraw">
-            <span class="ic">\uD83C\uDFE7</span>
-            <b>${t.intent_withdraw}</b>
-            <span>${t.intent_withdraw_desc}</span>
-          </button>
-        </div>
-
-        <!-- recents -->
-        <div id="recentsWrap" style="display:none">
-          <div class="section-title" style="margin-top:22px"><h2>${t.recents_title}</h2><span>${t.recents_only_you}</span></div>
-          <div class="recents" id="recentsGrid"></div>
         </div>
       </div>
 
-      <!-- ============ DEPOSIT (own screen) ============ -->
+      <!-- ============ DEPOSIT: amount, then the agent list ============ -->
       <div class="screen" id="screenDepAsk"></div>
 
       <div class="screen" id="screenDeposit">
-        <div class="backrow"><button class="backbtn" data-nav="home">\u2190</button><h2>${t.intent_deposit}</h2></div>
-
-        <div id="noticeWrapDep" data-player-notices></div>
-        <div id="depHowtoWrap"></div>
-        <div id="videoWrap"></div>
-
-        <div class="section-title">
-          <h2 data-i18n="live_now">${t.live_now}</h2>
-          <div class="agent-count" id="liveCountInline">\u2014</div>
-        </div>
-
-        <div class="agent-grid" id="liveGrid">
-          <div class="empty-state"><h3 data-i18n="loading">${t.loading}</h3></div>
-        </div>
-
-        <div id="offlineWrap" style="display:none">
-          <div class="offline-divider" data-i18n="recently_online">${t.recently_online}</div>
-          <div class="agent-grid" id="offlineGrid"></div>
+        <div id="depTop"></div>
+        <div class="in">
+          <div id="noticeWrapDep" data-player-notices></div>
+          <h2 id="liveHeading"></h2>
+          <div class="agent-grid" id="liveGrid">${loadingHtml(t.loading)}</div>
+          <div class="stack" id="offlineWrap" style="display:none">
+            <h2 data-i18n="recently_online">${t.recently_online}</h2>
+            <div class="agent-grid" id="offlineGrid"></div>
+          </div>
         </div>
       </div>
 
-      <!-- ============ AMOUNT ============ -->
+      <!-- ============ WITHDRAWAL: amount, then who can pay it ============ -->
       <div class="screen" id="screenAmount"></div>
-
-      <!-- ============ RESULTS ============ -->
       <div class="screen" id="screenResults"></div>
     </div>
   `;

@@ -101,8 +101,8 @@ describe('NoticesPage', () => {
             expect(screen.getByText('Payout change')).toBeInTheDocument();
         });
 
-        await user.click(screen.getByText('+ New Notice'));
-        expect(screen.getByText('New Notice')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'New notice' }));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
         expect(screen.getByRole('combobox', { name: 'Agent display' })).toHaveValue('board');
         expect(screen.getByText('Notice board preview')).toBeInTheDocument();
         expect(screen.queryByText('Agent popup settings')).not.toBeInTheDocument();
@@ -150,7 +150,7 @@ describe('NoticesPage', () => {
         renderPage();
         await screen.findByText('Payout change');
 
-        await user.click(screen.getByText('+ New Notice'));
+        await user.click(screen.getByRole('button', { name: 'New notice' }));
         await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Shared announcement');
         await user.selectOptions(screen.getByRole('combobox', { name: /Audience/ }), 'both');
         await user.selectOptions(screen.getByRole('combobox', { name: 'Agent display' }), 'popup');
@@ -175,7 +175,7 @@ describe('NoticesPage', () => {
         renderPage();
         await screen.findByText('Payout change');
 
-        await user.click(screen.getByText('+ New Notice'));
+        await user.click(screen.getByRole('button', { name: 'New notice' }));
         await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Player announcement');
         await user.selectOptions(screen.getByRole('combobox', { name: 'Agent display' }), 'popup');
         await user.selectOptions(screen.getByRole('combobox', { name: /Audience/ }), 'player');

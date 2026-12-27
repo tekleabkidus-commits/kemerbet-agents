@@ -68,7 +68,9 @@ class AgentSecretController extends Controller
     /**
      * Set agent online for a given duration.
      * Validates duration against Africa/Addis_Ababa time-of-day rules.
-     * Logs went_online event.
+     * Logs went_online event. If the agent is already live (second tab, double
+     * tap) it only resets the timer and is logged as extended, so one session
+     * is never recorded as several.
      */
     public function goOnline(Request $request, string $token): JsonResponse
     {
@@ -89,10 +91,15 @@ class AgentSecretController extends Controller
         $duration = (int) $validated['duration_minutes'];
 
         DB::transaction(function () use ($agent, $duration, $request) {
+            $agent = Agent::whereKey($agent->id)->lockForUpdate()->firstOrFail();
+            $eventType = $agent->isLive()
+                ? StatusEvent::EVENT_EXTENDED
+                : StatusEvent::EVENT_WENT_ONLINE;
+
             $agent->update(['live_until' => now()->addMinutes($duration)]);
 
             $agent->statusEvents()->create([
-                'event_type' => StatusEvent::EVENT_WENT_ONLINE,
+                'event_type' => $eventType,
                 'duration_minutes' => $duration,
                 'ip_address' => $request->ip(),
                 'created_at' => now(),

@@ -4,17 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import SettingsPage from '../pages/SettingsPage';
 
-// Mock CSS
-vi.mock('../../../../css/dashboard.css', () => ({}));
-
-// Mock api
-vi.mock('@/api', () => ({
-    default: {
-        get: vi.fn(),
-        patch: vi.fn(),
-        post: vi.fn(),
-    },
-}));
+vi.mock('@/api', () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }));
 
 import api from '@/api';
 
@@ -22,300 +12,148 @@ const mockedGet = vi.mocked(api.get);
 const mockedPatch = vi.mocked(api.patch);
 const mockedPost = vi.mocked(api.post);
 
-const mockSettings = {
-    prefill_message: 'Hi Kemerbet agent, I want to deposit',
-    deposit_quick_amounts: [200, 300, 500, 1000],
-    withdrawal_quick_amounts: [200, 500, 1000],
-    withdrawal_bank_options: [] as string[],
-    onboarding_video_url: '',
-    agent_hide_after_hours: 12,
-    public_refresh_interval_seconds: 60,
-    show_offline_agents: true,
-    warn_on_offline_click: true,
+const stored: Record<string, unknown> = {
+    prefill_message: 'Hi agent, I want to deposit',
+    deposit_quick_amounts: [200, 500],
+    withdrawal_bank_options: ['TeleBirr'],
+    onboarding_video_url: null,
     shuffle_live_agents: true,
+    pair_mode_enabled: false,
+    // Still stored, but nothing on the site reads them.
+    agent_hide_after_hours: 12,
+    warn_on_offline_click: true,
 };
 
-function setupMocks() {
-    mockedGet.mockResolvedValue({
-        data: {
-            data: {
-                settings: { ...mockSettings },
-                embed_base_url: 'http://localhost:8001',
-            },
-        },
-    });
+function setup(tab: string, overrides: Record<string, unknown> = {}) {
+    const settings = { ...stored, ...overrides };
+    mockedGet.mockResolvedValue({ data: { data: { settings, embed_base_url: 'http://localhost:8001' } } });
+    mockedPatch.mockImplementation(async (_url: string, body?: unknown) => ({
+        data: { data: { settings: { ...settings, ...(body as object) }, embed_base_url: 'http://localhost:8001' } },
+    }));
+    render(<MemoryRouter initialEntries={[`/admin/settings?tab=${tab}`]}><SettingsPage /></MemoryRouter>);
 }
 
-function renderPage() {
-    return render(
-        <MemoryRouter>
-            <SettingsPage />
-        </MemoryRouter>,
-    );
-}
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
+const expectSaved = (body: object) => waitFor(() => expect(mockedPatch).toHaveBeenCalledWith('/api/admin/settings', body));
 
-beforeEach(() => {
-    vi.clearAllMocks();
-});
+beforeEach(() => vi.clearAllMocks());
 
 describe('SettingsPage', () => {
-    // 1. Renders all 6 settings from API
-    it('renders all 6 settings from API', async () => {
-        setupMocks();
-
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByText('Telegram Pre-filled Message')).toBeInTheDocument();
-        });
-
-        expect(screen.getByText('Agent Behavior')).toBeInTheDocument();
-        expect(screen.getByText('Show offline agents on public page')).toBeInTheDocument();
-        expect(screen.getByText('Warn players before clicking offline agents')).toBeInTheDocument();
-        expect(screen.getByText('Shuffle live agents on each refresh')).toBeInTheDocument();
-        expect(screen.getByDisplayValue('Hi Kemerbet agent, I want to deposit')).toBeInTheDocument();
+    it('shows the save bar only after a change, and Undo puts things back', async () => {
+        setup('deposits');
+        const box = await screen.findByLabelText(/Short message/);
+        expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+        await userEvent.type(box, '!');
+        expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+        await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        expect(box).toHaveValue('Hi agent, I want to deposit');
+        expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     });
 
-    // 2. Save button is disabled when no changes
-    it('save button is disabled when no changes', async () => {
-        setupMocks();
-
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByText('Telegram Pre-filled Message')).toBeInTheDocument();
-        });
-
-        const saveButtons = screen.getAllByText('Save');
-        saveButtons.forEach((btn) => {
-            expect(btn).toBeDisabled();
-        });
+    it('sends only what changed', async () => {
+        setup('deposits');
+        const box = await screen.findByLabelText(/Short message/);
+        await userEvent.clear(box);
+        await userEvent.type(box, 'New message');
+        await save();
+        await expectSaved({ prefill_message: 'New message' });
+        expect(await screen.findByText('Saved')).toBeInTheDocument();
     });
 
-    // 3. Save calls API with only changed fields
-    it('save calls API with only changed fields', async () => {
-        setupMocks();
-        mockedPatch.mockResolvedValue({
-            data: {
-                data: {
-                    settings: { ...mockSettings, prefill_message: 'New message' },
-                    embed_base_url: 'http://localhost:8001',
-                },
-            },
-        });
-
-        const user = userEvent.setup();
-
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByDisplayValue('Hi Kemerbet agent, I want to deposit')).toBeInTheDocument();
-        });
-
-        const textarea = screen.getByDisplayValue('Hi Kemerbet agent, I want to deposit');
-        await user.clear(textarea);
-        await user.type(textarea, 'New message');
-
-        const saveBtn = screen.getAllByText('Save')[0];
-        expect(saveBtn).not.toBeDisabled();
-        await user.click(saveBtn);
-
-        await waitFor(() => {
-            expect(mockedPatch).toHaveBeenCalledWith('/api/admin/settings', {
-                prefill_message: 'New message',
-            });
-        });
+    it('keeps changes from two tabs in one save', async () => {
+        setup('deposits');
+        await userEvent.type(await screen.findByLabelText(/Short message/), '!');
+        await userEvent.click(screen.getByRole('tab', { name: 'Agent list' }));
+        await userEvent.click(screen.getByRole('switch', { name: 'Mix the order of online agents' }));
+        await save();
+        await expectSaved({ prefill_message: 'Hi agent, I want to deposit!', shuffle_live_agents: false });
     });
 
-    // 4. Shows error when save fails
-    it('shows error when save fails with validation error', async () => {
-        setupMocks();
-        mockedPatch.mockRejectedValue({
-            response: { data: { message: 'The prefill message must not be greater than 200 characters.' } },
-        });
-
-        const user = userEvent.setup();
-
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByDisplayValue('Hi Kemerbet agent, I want to deposit')).toBeInTheDocument();
-        });
-
-        const textarea = screen.getByDisplayValue('Hi Kemerbet agent, I want to deposit');
-        await user.clear(textarea);
-        await user.type(textarea, 'Changed');
-
-        const saveBtn = screen.getAllByText('Save')[0];
-        await user.click(saveBtn);
-
-        await waitFor(() => {
-            expect(screen.getByText(/must not be greater than 200 characters/)).toBeInTheDocument();
-        });
+    it('shows why a save failed', async () => {
+        setup('deposits');
+        mockedPatch.mockRejectedValue({ response: { data: { message: 'Too long.' } } });
+        await userEvent.type(await screen.findByLabelText(/Short message/), '!');
+        await save();
+        expect(await screen.findByText('Too long.')).toBeInTheDocument();
     });
 
-    // 5. Shows preview banners for non-functional sections
-    it('shows preview banners for non-functional sections', async () => {
-        setupMocks();
-
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByText('Telegram Pre-filled Message')).toBeInTheDocument();
-        });
-
-        expect(screen.getByText(/not yet functional/i)).toBeInTheDocument();
-        expect(screen.getByText(/not yet wired up/i)).toBeInTheDocument();
+    it('lets you type a new amount after a comma', async () => {
+        setup('deposits');
+        const box = await screen.findByLabelText('Quick amounts (ETB)');
+        await userEvent.type(box, ', 1000');
+        expect(box).toHaveValue('200, 500, 1000');
+        await save();
+        await expectSaved({ deposit_quick_amounts: [200, 500, 1000] });
     });
 
-    // 6. Renders embed snippet with embed_base_url from API
-    it('renders embed snippet with base URL from API response', async () => {
-        setupMocks();
-
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByText('Install Embed')).toBeInTheDocument();
-        });
-
-        expect(screen.getByText(/kemerbet-agents/)).toBeInTheDocument();
-        expect(screen.getByText(/localhost:8001\/embed\/embed\.js/)).toBeInTheDocument();
+    it('lets you type a new bank on a new line', async () => {
+        setup('withdrawals');
+        await userEvent.type(await screen.findByLabelText('Banks players can choose'), '{enter}Awash Bank');
+        await save();
+        await expectSaved({ withdrawal_bank_options: ['TeleBirr', 'Awash Bank'] });
     });
 
-    // 7. Security tab renders password form
-    it('security tab renders password change form', async () => {
-        setupMocks();
-
-        const user = userEvent.setup();
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByText('Settings')).toBeInTheDocument();
-        });
-
-        const securityTab = screen.getByText('Security');
-        await user.click(securityTab);
-
-        await waitFor(() => {
-            expect(screen.getByText('Change Password')).toBeInTheDocument();
-        });
-
-        expect(screen.getByLabelText('Current Password')).toBeInTheDocument();
-        expect(screen.getByLabelText('New Password')).toBeInTheDocument();
-        expect(screen.getByLabelText('Confirm New Password')).toBeInTheDocument();
-        expect(screen.getByText('Update Password')).toBeInTheDocument();
+    it('marks a video link that will not work', async () => {
+        setup('website');
+        const box = await screen.findByLabelText('Video for new players');
+        await userEvent.type(box, 'https://example.com/x');
+        expect(screen.getByText(/This link will not work/)).toBeInTheDocument();
+        await userEvent.clear(box);
+        await userEvent.type(box, 'https://youtu.be/abc123');
+        await save();
+        await expectSaved({ onboarding_video_url: 'https://youtu.be/abc123' });
     });
 
-    // 8. Security tab shows server errors on 422
-    it('security tab shows error when password change fails', async () => {
-        setupMocks();
-        mockedPost.mockRejectedValue({
-            response: {
-                data: {
-                    errors: { current_password: ['Current password is incorrect.'] },
-                },
-            },
-        });
-
-        const user = userEvent.setup();
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByText('Settings')).toBeInTheDocument();
-        });
-
-        await user.click(screen.getByText('Security'));
-
-        await waitFor(() => {
-            expect(screen.getByText('Change Password')).toBeInTheDocument();
-        });
-
-        await user.type(screen.getByLabelText('Current Password'), 'wrong');
-        await user.type(screen.getByLabelText('New Password'), 'newpass123');
-        await user.type(screen.getByLabelText('Confirm New Password'), 'newpass123');
-        await user.click(screen.getByText('Update Password'));
-
-        await waitFor(() => {
-            expect(screen.getByText('Current password is incorrect.')).toBeInTheDocument();
-        });
+    it('shows the code for the site', async () => {
+        setup('website');
+        expect(await screen.findByText(/localhost:8001\/embed\/embed\.js/)).toBeInTheDocument();
     });
 
-    // 9. Copy button attempts clipboard write and shows feedback
-    it('shows copied feedback when copy button clicked', async () => {
-        setupMocks();
-
-        // Provide clipboard API for jsdom
-        Object.defineProperty(navigator, 'clipboard', {
-            value: { writeText: vi.fn().mockResolvedValue(undefined) },
-            writable: true,
-            configurable: true,
-        });
-
-        const user = userEvent.setup();
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByText('Install Embed')).toBeInTheDocument();
-        });
-
-        const copyBtn = screen.getByText(/Copy snippet/);
-        await user.click(copyBtn);
-
-        // The button should show "Copied!" feedback
-        await waitFor(() => {
-            expect(screen.getByText(/Copied/)).toBeInTheDocument();
-        });
+    it('does not show settings that do nothing', async () => {
+        setup('list');
+        await screen.findByText('Agents that players see');
+        expect(screen.queryByText(/hide offline agents after/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/warn players/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/not yet/i)).not.toBeInTheDocument();
     });
 
-    // 10. Renders onboarding video URL input in General tab
-    it('renders onboarding video URL input', async () => {
-        setupMocks();
+    it('shows the server error when the password change fails', async () => {
+        setup('password');
+        mockedPost.mockRejectedValue({ response: { data: { errors: { current_password: ['Current password is incorrect.'] } } } });
+        await userEvent.type(screen.getByLabelText('Current password'), 'aaaa');
+        await userEvent.type(screen.getByLabelText('New password'), 'bbbb');
+        await userEvent.type(screen.getByLabelText('Repeat new password'), 'bbbb');
+        await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+        expect(await screen.findByText('Current password is incorrect.')).toBeInTheDocument();
+    });
+});
 
-        renderPage();
+describe('Fixed agents per player', () => {
+    const pairSwitch = 'Each player keeps the same agents';
 
-        await waitFor(() => {
-            expect(screen.getByText('Onboarding Video')).toBeInTheDocument();
-        });
-
-        expect(screen.getByLabelText('Video URL (YouTube)')).toBeInTheDocument();
-        expect(screen.getByPlaceholderText('https://youtu.be/...')).toBeInTheDocument();
-        expect(screen.getByText('Leave empty to disable the video.')).toBeInTheDocument();
+    it('hides its options while it is off', async () => {
+        setup('list');
+        expect(await screen.findByRole('switch', { name: pairSwitch })).toHaveAttribute('aria-checked', 'false');
+        expect(screen.queryByLabelText('Agents for each player')).not.toBeInTheDocument();
     });
 
-    // 11. Onboarding video URL change enables save and sends only changed field
-    it('saves only onboarding_video_url when changed', async () => {
-        setupMocks();
-        mockedPatch.mockResolvedValue({
-            data: {
-                data: {
-                    settings: { ...mockSettings, onboarding_video_url: 'https://youtu.be/abc123' },
-                    embed_base_url: 'http://localhost:8001',
-                },
-            },
-        });
+    it('saves the switch, the number of agents and the change time', async () => {
+        setup('list', { player_id_storage_key: 'player.id' });
+        await userEvent.click(await screen.findByRole('switch', { name: pairSwitch }));
+        expect(screen.queryByText(/Player ID is not set up/)).not.toBeInTheDocument();
+        const count = screen.getByLabelText('Agents for each player');
+        await userEvent.clear(count);
+        await userEvent.type(count, '3');
+        await userEvent.click(screen.getByRole('switch', { name: 'Change the agents after some time' }));
+        const hours = screen.getByLabelText('Change after (hours)');
+        await userEvent.clear(hours);
+        await userEvent.type(hours, '36');
+        await save();
+        await expectSaved({ pair_mode_enabled: true, pair_size: 3, pair_reset_enabled: true, pair_reset_hours: 36 });
+    });
 
-        const user = userEvent.setup();
-
-        renderPage();
-
-        await waitFor(() => {
-            expect(screen.getByText('Onboarding Video')).toBeInTheDocument();
-        });
-
-        const input = screen.getByLabelText('Video URL (YouTube)');
-        await user.type(input, 'https://youtu.be/abc123');
-
-        // Should show valid feedback
-        expect(screen.getByText('Valid YouTube URL')).toBeInTheDocument();
-
-        const saveBtn = screen.getAllByText('Save')[1];
-        expect(saveBtn).not.toBeDisabled();
-        await user.click(saveBtn);
-
-        await waitFor(() => {
-            expect(mockedPatch).toHaveBeenCalledWith('/api/admin/settings', {
-                onboarding_video_url: 'https://youtu.be/abc123',
-            });
-        });
+    it('warns when the player ID is not set up', async () => {
+        setup('list', { pair_mode_enabled: true });
+        expect(await screen.findByText(/Player ID is not set up/)).toBeInTheDocument();
     });
 });

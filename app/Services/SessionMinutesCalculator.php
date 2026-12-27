@@ -2,114 +2,103 @@
 
 namespace App\Services;
 
-use App\Models\Agent;
 use App\Models\StatusEvent;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 
 /**
- * Stateless helper that computes total minutes an agent was live
- * within an arbitrary [rangeStart, rangeEnd) time window.
+ * Computes the minutes an agent was really online within an arbitrary
+ * [rangeStart, rangeEnd) time window.
  *
  * Used by AgentMetricsService (today's metrics on agent page)
  * and DailyStatsService (nightly rollup into daily_stats).
+ *
+ * The agent's events are replayed in order as ONE timeline, so a minute can
+ * never be counted twice, however often the agent taps "go online". Time that
+ * has not happened yet is never counted.
  */
 class SessionMinutesCalculator
 {
+    /** Events that (re)start the timer. */
+    private const ONLINE_EVENTS = [
+        StatusEvent::EVENT_WENT_ONLINE,
+        StatusEvent::EVENT_EXTENDED,
+    ];
+
+    /** Events that take the agent offline, including by an admin. */
+    private const OFFLINE_EVENTS = [
+        StatusEvent::EVENT_WENT_OFFLINE,
+        StatusEvent::EVENT_SESSION_EXPIRED,
+        StatusEvent::EVENT_DISABLED_BY_ADMIN,
+        StatusEvent::EVENT_TOKEN_REGENERATED,
+        StatusEvent::EVENT_DELETED_BY_ADMIN,
+    ];
+
+    private const FALLBACK_DURATION_MINUTES = 60;
+
     /**
      * Compute total minutes agent was live within [rangeStart, rangeEnd).
      */
     public function calculate(int $agentId, Carbon $rangeStart, Carbon $rangeEnd): int
     {
-        $agent = Agent::find($agentId);
+        // Timestamps are stored as app-timezone strings, so the query bounds
+        // must be in the app timezone too.
+        $timezone = config('app.timezone');
+        $start = $rangeStart->copy()->setTimezone($timezone);
+        $end = $rangeEnd->copy()->min(now())->setTimezone($timezone);
 
-        if (! $agent) {
+        if ($end->lte($start)) {
             return 0;
+        }
+
+        $lifecycle = StatusEvent::where('agent_id', $agentId)
+            ->whereIn('event_type', [...self::ONLINE_EVENTS, ...self::OFFLINE_EVENTS]);
+
+        // The last event before the range tells us whether the agent was
+        // already online when the range began (overnight sessions).
+        $before = (clone $lifecycle)
+            ->where('created_at', '<', $start)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
+
+        $events = $lifecycle
+            ->where('created_at', '>=', $start)
+            ->where('created_at', '<', $end)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        if ($before) {
+            $events->prepend($before);
         }
 
         $totalMinutes = 0.0;
 
-        // 1. Sessions that started within the range
-        $onlineEvents = StatusEvent::where('agent_id', $agentId)
-            ->where('event_type', StatusEvent::EVENT_WENT_ONLINE)
-            ->where('created_at', '>=', $rangeStart)
-            ->where('created_at', '<', $rangeEnd)
-            ->orderBy('created_at')
-            ->get();
+        // Each online event keeps the agent live until its timer runs out or
+        // the next event happens, whichever comes first.
+        foreach ($events as $i => $event) {
+            if (! in_array($event->event_type, self::ONLINE_EVENTS, true)) {
+                continue;
+            }
 
-        foreach ($onlineEvents as $event) {
-            $totalMinutes += $this->sessionMinutesInRange($agent, $event, $rangeStart, $rangeEnd);
+            $liveUntil = $event->created_at->copy()
+                ->addMinutes($event->duration_minutes ?? self::FALLBACK_DURATION_MINUTES)
+                ->min($events[$i + 1]->created_at ?? $end);
+
+            $totalMinutes += $this->overlapMinutes($event->created_at, $liveUntil, $start, $end);
         }
 
-        // 2. Overnight: session started before rangeStart, may extend into range
-        $lastBefore = StatusEvent::where('agent_id', $agentId)
-            ->where('event_type', StatusEvent::EVENT_WENT_ONLINE)
-            ->where('created_at', '<', $rangeStart)
-            ->orderBy('created_at', 'desc')
-            ->first();
-
-        if ($lastBefore) {
-            $totalMinutes += $this->sessionMinutesInRange($agent, $lastBefore, $rangeStart, $rangeEnd);
-        }
-
-        return (int) $totalMinutes;
+        // Rounded first so 59.9999 from float sums is not cut down to 59.
+        return (int) floor(round($totalMinutes, 4));
     }
 
-    /**
-     * Compute minutes a single session contributed within [rangeStart, rangeEnd).
-     */
-    private function sessionMinutesInRange(
-        Agent $agent,
-        StatusEvent $onlineEvent,
-        Carbon $rangeStart,
-        Carbon $rangeEnd,
+    private function overlapMinutes(
+        CarbonInterface $from,
+        CarbonInterface $to,
+        CarbonInterface $rangeStart,
+        CarbonInterface $rangeEnd,
     ): float {
-        // copy() first. A live session returns the caller's "now", and utc()
-        // mutates in place, which used to hide the latest taps on the agent page.
-        $end = $this->findSessionEnd($agent, $onlineEvent, $rangeEnd)->copy()->utc();
-        $rStart = $rangeStart->copy()->utc();
-        $rEnd = $rangeEnd->copy()->utc();
-        $eventStart = $onlineEvent->created_at->copy()->utc();
-
-        // Session ended before range — no contribution
-        if ($end <= $rStart) {
-            return 0;
-        }
-
-        $start = $eventStart->max($rStart);
-        $end = $end->min($rEnd);
-
-        return max(0, $start->diffInMinutes($end));
-    }
-
-    /**
-     * Find when a session ended (or estimate it).
-     *
-     * Priority:
-     * 1. Next went_offline/session_expired after went_online → that timestamp
-     * 2. Agent is currently live → use $ceiling as end bound
-     * 3. No offline event, not live → estimate: went_online + duration_minutes
-     */
-    private function findSessionEnd(Agent $agent, StatusEvent $onlineEvent, Carbon $ceiling): Carbon
-    {
-        $nextOffline = StatusEvent::where('agent_id', $agent->id)
-            ->whereIn('event_type', [
-                StatusEvent::EVENT_WENT_OFFLINE,
-                StatusEvent::EVENT_SESSION_EXPIRED,
-            ])
-            ->where('created_at', '>', $onlineEvent->created_at)
-            ->orderBy('created_at')
-            ->first();
-
-        if ($nextOffline) {
-            return $nextOffline->created_at;
-        }
-
-        if ($agent->isLive()) {
-            return $ceiling;
-        }
-
-        $durationMinutes = $onlineEvent->duration_minutes ?? 60;
-
-        return $onlineEvent->created_at->copy()->addMinutes($durationMinutes);
+        return max(0.0, $from->max($rangeStart)->diffInMinutes($to->min($rangeEnd)));
     }
 }

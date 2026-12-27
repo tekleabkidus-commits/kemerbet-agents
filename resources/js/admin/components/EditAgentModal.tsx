@@ -441,7 +441,7 @@ export default function EditAgentModal({ agentId, onClose, onSaved }: EditAgentM
                                 <button
                                     type="button"
                                     className="btn btn-secondary btn-sm"
-                                    onClick={() => { onClose(); navigate(`/admin/activity?agent_id=${agent.id}`); }}
+                                    onClick={() => { onClose(); navigate(`/admin/reports?tab=activity&agent_id=${agent.id}`); }}
                                     disabled={isSaving}
                                 >
                                     View activity
@@ -533,7 +533,7 @@ export default function EditAgentModal({ agentId, onClose, onSaved }: EditAgentM
                             {rankError && <div role="alert" className="alert alert-error">{rankError}</div>}
                             {rankSuccess && <div role="status" className="agent-ranking-success">{rankSuccess}</div>}
                             <div className="agent-ranking-actions">
-                                <button type="button" className="btn btn-primary" onClick={handleRankSave} disabled={rankSaving || (rankLevel !== 5 && rankReason.trim().length < 3)}>
+                                <button type="button" className="btn btn-secondary" onClick={handleRankSave} disabled={rankSaving || (rankLevel !== 5 && rankReason.trim().length < 3)}>
                                     {rankSaving ? 'Saving ranking…' : rankLevel === 5 ? 'Revert to Level 5' : 'Apply temporary level'}
                                 </button>
                                 {rankLevel !== 5 && <button type="button" className="btn btn-secondary" disabled={rankSaving} onClick={() => { setRankLevel(5); setRankError(''); setRankSuccess(''); }}>Choose Level 5</button>}

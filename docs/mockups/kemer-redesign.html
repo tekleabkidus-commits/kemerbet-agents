@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kemer redesign — sample data</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&family=Noto+Sans+Ethiopic:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Colors sampled from the live Kemer site */
+:root{--page:#04733f;--bar:#068242;--on:#01994a;--card:#223861;--deep:#1a2b4a;--raise:#274a7c;--yellow:#ffe45b;--white:#fff;--soft:#c9d5ea;--line:#35507f;--red:#ff8d8d}
+*{box-sizing:border-box;margin:0}
+body{font:400 15px/1.45 Ubuntu,'Noto Sans Ethiopic',sans-serif;color:var(--white);background:#e9eee9;padding:32px;display:grid;gap:40px;justify-items:center}
+h2.cap{color:#1a2b4a;font-size:19px;margin-bottom:12px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.row{display:flex;gap:32px;flex-wrap:wrap;justify-content:center}
+.bar{background:var(--bar);display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
+.logo{font:700 21px Georgia,serif;letter-spacing:3px}
+.chip{background:var(--deep);border-radius:10px;padding:7px 11px;font-size:13px;font-weight:500}
+.body{padding:16px;display:grid;gap:14px}
+.card{background:var(--card);border-radius:16px;padding:16px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.muted{color:var(--soft);font-size:13px}
+.big{border-radius:12px;padding:14px;width:100%;font-weight:700;font-size:16px;background:var(--on)}
+.big.y{background:var(--yellow);color:var(--deep)}
+.big.o{background:transparent;box-shadow:inset 0 0 0 1.5px var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tag{font-size:12.5px;background:var(--raise);border-radius:8px;padding:4px 9px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 14px}
+.live{display:inline-flex;align-items:center;gap:7px;font-weight:500;font-size:13.5px}
+.live:before{content:"";width:9px;height:9px;border-radius:50%;background:#2ee686}
+.live.off:before{background:#8ea0c0}
+.av{width:42px;height:42px;border-radius:50%;background:var(--raise);display:grid;place-items:center;flex:none}
+.av svg{width:22px;fill:#fff}
+.num{font-size:27px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px 0}
+.seg button{background:var(--raise);border-radius:10px;padding:11px 0;font-weight:700}
+.seg .sel{background:var(--yellow);color:var(--deep)}
+.time{font-size:47px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:9px 0 2px}
+.track{height:8px;background:var(--deep);border-radius:9px;margin-top:14px}.track i{display:block;height:8px;width:64%;border-radius:9px;background:var(--yellow)}
+/* admin */
+.desk{width:1240px;background:var(--deep);border-radius:18px;overflow:hidden;display:grid;grid-template-columns:206px 1fr}
+.side{background:var(--page);padding:22px 12px;display:grid;align-content:start;gap:5px}
+.side .logo{padding:0 12px 20px}
+.side a{padding:12px 14px;border-radius:10px;font-weight:500}
+.side a.on{background:var(--on);font-weight:700}
+.main{padding:26px 28px 30px;display:grid;gap:18px;align-content:start}
+.main h1{font-size:25px}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.split{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;align-items:start}
+.btn{background:var(--yellow);color:var(--deep);font-weight:700;border-radius:10px;padding:10px 16px}
+.tabs{display:flex;gap:6px}.tabs button{background:transparent;padding:9px 15px;border-radius:10px;color:var(--soft);font-weight:500}.tabs .on{background:var(--on);color:#fff}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--soft);font-weight:500;font-size:13px;padding:0 10px 10px}
+td{padding:12px 10px;border-top:1px solid var(--line)}
+.r{text-align:right}
+.meter{display:flex;align-items:center;gap:10px;justify-content:flex-end}.meter i{height:8px;border-radius:9px;background:var(--on)}
+.list>div{padding:11px 0;border-top:1px solid var(--line)}.list>div:first-of-type{border:0}
+</style>
+</head>
+<body>
+
+<section><h2 class="cap">Admin: Home</h2>
+<div class="desk" id="home">
+  <nav class="side"><span class="logo">KEMER</span><a class="on">Home</a><a>Agents</a><a>Reports</a><a>Notices</a><a>Settings</a></nav>
+  <div class="main">
+    <div class="between"><h1>Today</h1><button class="btn">Add agent</button></div>
+    <div class="four">
+      <div class="card"><div class="muted">Agents online</div><div class="num">14 of 25</div></div>
+      <div class="card"><div class="muted">Players sent to agents</div><div class="num">212</div></div>
+      <div class="card"><div class="muted">Deposits requested</div><div class="num">148,500 ETB</div></div>
+      <div class="card"><div class="muted">Withdrawals requested</div><div class="num">61,000 ETB</div></div>
+    </div>
+    <div class="split">
+      <div class="card"><div class="between" style="margin-bottom:14px"><b>Is the work shared fairly?</b><span class="muted">players per online hour</span></div>
+        <table><tr><th>Agent</th><th class="r">Online</th><th class="r">Players</th><th class="r">Per hour</th></tr>
+        <tr><td>Agent 7</td><td class="r">6h 20m</td><td class="r">8</td><td><div class="meter"><i style="width:88px"></i>1.3</div></td></tr>
+        <tr><td>Agent 12</td><td class="r">9h 00m</td><td class="r">11</td><td><div class="meter"><i style="width:81px"></i>1.2</div></td></tr>
+        <tr><td>Agent 24 <span class="tag">new</span></td><td class="r">5h 00m</td><td class="r">6</td><td><div class="meter"><i style="width:81px"></i>1.2</div></td></tr>
+        <tr><td>Agent 3</td><td class="r">2h 40m</td><td class="r">3</td><td><div class="meter"><i style="width:74px"></i>1.1</div></td></tr></table></div>
+      <div class="card list"><b>Needs attention</b>
+        <div>3 agents were offline all day<div class="muted">Agents 4, 9 and 18</div></div>
+        <div>Players got no reply from Agent 15<div class="muted">4 different players today</div></div>
+        <div>No agent online 3:00 to 5:00 AM<div class="muted">9 players visited</div></div></div>
+    </div>
+  </div>
+</div></section>
+
+<section><h2 class="cap">Admin: Reports</h2>
+<div class="desk" id="reports">
+  <nav class="side"><span class="logo">KEMER</span><a>Home</a><a>Agents</a><a class="on">Reports</a><a>Notices</a><a>Settings</a></nav>
+  <div class="main">
+    <div class="between"><h1>Reports</h1><div class="tabs"><button>Today</button><button class="on">7 days</button><button>30 days</button></div></div>
+    <div class="tabs"><button class="on">Agents</button><button>Players</button><button>Withdrawals</button><button>Activity</button></div>
+    <div class="card"><table>
+      <tr><th>Place</th><th>Agent</th><th class="r">Online hours</th><th class="r">Players</th><th class="r">Per hour</th><th class="r">Requested</th><th class="r">No reply</th><th class="r">Reward</th></tr>
+      <tr><td>1</td><td>Agent 12</td><td class="r">63h</td><td class="r">79</td><td class="r">1.3</td><td class="r">52,400 ETB</td><td class="r">0</td><td class="r" style="color:var(--yellow)">+20%</td></tr>
+      <tr><td>2</td><td>Agent 24 <span class="tag">new</span></td><td class="r">58h</td><td class="r">70</td><td class="r">1.2</td><td class="r">44,900 ETB</td><td class="r">1</td><td class="r" style="color:var(--yellow)">+18%</td></tr>
+      <tr><td>3</td><td>Agent 7</td><td class="r">49h</td><td class="r">61</td><td class="r">1.2</td><td class="r">39,000 ETB</td><td class="r">0</td><td class="r" style="color:var(--yellow)">+15%</td></tr>
+      <tr><td>4</td><td>Agent 3</td><td class="r">22h</td><td class="r">26</td><td class="r">1.2</td><td class="r">15,200 ETB</td><td class="r">2</td><td class="r">+5%</td></tr>
+      <tr><td>5</td><td>Agent 15</td><td class="r">41h</td><td class="r">47</td><td class="r">1.1</td><td class="r">28,700 ETB</td><td class="r" style="color:var(--red)">11</td><td class="r">0%</td></tr>
+    </table></div>
+  </div>
+</div></section>
+</body></html>

@@ -2,10 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import ActivityPage from '../pages/ActivityPage';
-
-// Mock CSS
-vi.mock('../../../../css/dashboard.css', () => ({}));
+import ActivityTab from '../pages/reports/ActivityTab';
 
 // Mock api
 vi.mock('@/api', () => ({
@@ -62,7 +59,7 @@ function setupMocks(events = mockEvents) {
 function renderPage() {
     return render(
         <MemoryRouter>
-            <ActivityPage />
+            <ActivityTab />
         </MemoryRouter>,
     );
 }
@@ -71,7 +68,7 @@ beforeEach(() => {
     vi.clearAllMocks();
 });
 
-describe('ActivityPage', () => {
+describe('ActivityTab', () => {
     // 1. Renders timeline with events grouped by day
     it('renders timeline with events grouped by day', async () => {
         setupMocks();
@@ -79,7 +76,7 @@ describe('ActivityPage', () => {
         renderPage();
 
         await waitFor(() => {
-            expect(screen.getByText(/Activity Log/)).toBeInTheDocument();
+            expect(screen.getByText(/Agent 7.*went online/)).toBeInTheDocument();
         });
 
         // Should have day group headers — at least "Today" and "Yesterday"
@@ -113,11 +110,11 @@ describe('ActivityPage', () => {
         renderPage();
 
         await waitFor(() => {
-            expect(screen.getByText(/Activity Log/)).toBeInTheDocument();
+            expect(screen.getByText(/Agent 7.*went online/)).toBeInTheDocument();
         });
 
         // Change event type filter
-        const filterSelect = screen.getByDisplayValue('All event types');
+        const filterSelect = screen.getByDisplayValue('All events');
         await user.selectOptions(filterSelect, 'went_online');
 
         await waitFor(() => {

@@ -4,22 +4,17 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import PublicOnlyRoute from '@/components/PublicOnlyRoute';
 import AdminLayout from '@/components/AdminLayout';
 import LoginPage from '@/pages/LoginPage';
-import DashboardPage from '@/pages/DashboardPage';
+import HomePage from '@/pages/HomePage';
 import AgentsPage from '@/pages/AgentsPage';
-import OverviewPage from '@/pages/analytics/OverviewPage';
-import AgentsAnalyticsPage from '@/pages/analytics/AgentsAnalyticsPage';
-import CustomersPage from '@/pages/analytics/CustomersPage';
-import CoveragePage from '@/pages/analytics/CoveragePage';
-import WithdrawalsPage from '@/pages/analytics/WithdrawalsPage';
-import PaymentMethodsPage from '@/pages/PaymentMethodsPage';
+import ReportsPage from '@/pages/ReportsPage';
 import SettingsPage from '@/pages/SettingsPage';
 import NoticesPage from '@/pages/NoticesPage';
-import ActivityPage from '@/pages/ActivityPage';
 
-// Old /admin/analytics URL keeps working — forward to Overview with filters.
-function AnalyticsRedirect() {
-    const location = useLocation();
-    return <Navigate to={`/admin/analytics/overview${location.search}`} replace />;
+/** Old addresses (bookmarks) open the matching tab, with their filters. */
+function OldLink({ to, tab }: { to: string; tab: string }) {
+    const params = new URLSearchParams(useLocation().search);
+    params.set('tab', tab);
+    return <Navigate to={`${to}?${params}`} replace />;
 }
 
 export default function App() {
@@ -32,18 +27,20 @@ export default function App() {
                     </Route>
                     <Route element={<ProtectedRoute />}>
                         <Route element={<AdminLayout />}>
-                            <Route path="/admin" element={<DashboardPage />} />
+                            <Route path="/admin" element={<HomePage />} />
                             <Route path="/admin/agents" element={<AgentsPage />} />
-                            <Route path="/admin/analytics" element={<AnalyticsRedirect />} />
-                            <Route path="/admin/analytics/overview" element={<OverviewPage />} />
-                            <Route path="/admin/analytics/agents" element={<AgentsAnalyticsPage />} />
-                            <Route path="/admin/analytics/customers" element={<CustomersPage />} />
-                            <Route path="/admin/analytics/coverage" element={<CoveragePage />} />
-                            <Route path="/admin/analytics/withdrawals" element={<WithdrawalsPage />} />
-                            <Route path="/admin/payment-methods" element={<PaymentMethodsPage />} />
-                            <Route path="/admin/settings" element={<SettingsPage />} />
+                            <Route path="/admin/reports" element={<ReportsPage />} />
                             <Route path="/admin/notices" element={<NoticesPage />} />
-                            <Route path="/admin/activity" element={<ActivityPage />} />
+                            <Route path="/admin/settings" element={<SettingsPage />} />
+
+                            <Route path="/admin/analytics" element={<OldLink to="/admin/reports" tab="players" />} />
+                            <Route path="/admin/analytics/overview" element={<OldLink to="/admin/reports" tab="players" />} />
+                            <Route path="/admin/analytics/customers" element={<OldLink to="/admin/reports" tab="players" />} />
+                            <Route path="/admin/analytics/coverage" element={<OldLink to="/admin/reports" tab="players" />} />
+                            <Route path="/admin/analytics/agents" element={<OldLink to="/admin/reports" tab="agents" />} />
+                            <Route path="/admin/analytics/withdrawals" element={<OldLink to="/admin/reports" tab="withdrawals" />} />
+                            <Route path="/admin/activity" element={<OldLink to="/admin/reports" tab="activity" />} />
+                            <Route path="/admin/payment-methods" element={<OldLink to="/admin/settings" tab="methods" />} />
                         </Route>
                     </Route>
                 </Routes>

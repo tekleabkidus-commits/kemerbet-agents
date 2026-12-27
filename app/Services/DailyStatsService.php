@@ -64,8 +64,8 @@ class DailyStatsService
         return [
             'total_visits' => 0,
             'unique_visitors' => 0,
-            'deposit_clicks' => ClickEvent::where('agent_id', $agentId)
-                ->where('click_type', 'deposit')
+            'deposit_clicks' => ClickEvent::deposits()
+                ->where('agent_id', $agentId)
                 ->where('created_at', '>=', $start)
                 ->where('created_at', '<', $end)
                 ->count(),
@@ -97,7 +97,7 @@ class DailyStatsService
                 ->where('created_at', '<', $end)
                 ->distinct('visitor_id')
                 ->count('visitor_id'),
-            'deposit_clicks' => ClickEvent::where('click_type', 'deposit')
+            'deposit_clicks' => ClickEvent::deposits()
                 ->where('created_at', '>=', $start)
                 ->where('created_at', '<', $end)
                 ->count(),

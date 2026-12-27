@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Pencil, Pin, RefreshCw, Trash2, Plus, Loader2, RotateCcw } from 'lucide-react';
+import { Loader2, Pencil, Pin, Plus, RotateCcw } from 'lucide-react';
 import api from '@/api';
+import AgentCell from '@/components/AgentCell';
 import ConfirmModal from '@/components/ConfirmModal';
 import EditAgentModal from '@/components/EditAgentModal';
 import Modal from '@/components/Modal';
@@ -49,23 +50,7 @@ interface RestoredAgent {
     active_token_url: string | null;
 }
 
-// TODO: Wire to GET /api/admin/payment-methods in Phase B Task 5
-const PAYMENT_METHOD_OPTIONS: { slug: string; label: string }[] = [
-    { slug: 'telebirr', label: 'TeleBirr' },
-    { slug: 'mpesa', label: 'M-Pesa' },
-    { slug: 'cbe_birr', label: 'CBE Birr' },
-    { slug: 'dashen', label: 'Dashen Bank' },
-    { slug: 'awash', label: 'Awash Bank' },
-    { slug: 'boa', label: 'Bank of Abyssinia' },
-    { slug: 'coop', label: 'Cooperative Bank' },
-    { slug: 'wegagen', label: 'Wegagen Bank' },
-];
-
 // --- Helpers ---
-
-function pad(n: number): string {
-    return String(n).padStart(2, '0');
-}
 
 function formatLastSeen(iso: string | null): string {
     if (!iso) return '\u2014';
@@ -91,37 +76,31 @@ interface FilterBarProps {
     onStatus: (v: string) => void;
     onPayment: (v: string) => void;
     onSort: (v: string) => void;
-    showing: number;
-    total: number;
+    methods: PaymentMethod[];
 }
 
-function FilterBar({ search, status, paymentMethod, sort, onSearch, onStatus, onPayment, onSort, showing, total }: FilterBarProps) {
+function FilterBar({ search, status, paymentMethod, sort, methods, onSearch, onStatus, onPayment, onSort }: FilterBarProps) {
     return (
-        <div className="panel-head panel-head-clean">
+        <div className="panel-head">
             <div className="filter-row">
                 <div className="search-bar">
-                    <input type="text" placeholder="Search by number, username…" value={search} onChange={(e) => onSearch(e.target.value)} />
+                    <input type="search" aria-label="Search agents" placeholder="Search number or username" value={search} onChange={(e) => onSearch(e.target.value)} />
                 </div>
-                <select className="filter-select" value={status} onChange={(e) => onStatus(e.target.value)}>
-                    <option value="all">All status</option>
-                    <option value="live">Live now</option>
+                <select className="filter-select" aria-label="Status" value={status} onChange={(e) => onStatus(e.target.value)}>
+                    <option value="all">All agents</option>
+                    <option value="live">Online now</option>
                     <option value="offline">Offline</option>
                     <option value="disabled">Disabled</option>
                     <option value="deleted">Deleted</option>
                 </select>
-                <select className="filter-select" value={paymentMethod} onChange={(e) => onPayment(e.target.value)}>
+                <select className="filter-select" aria-label="Payment method" value={paymentMethod} onChange={(e) => onPayment(e.target.value)}>
                     <option value="">All payment methods</option>
-                    {PAYMENT_METHOD_OPTIONS.map((pm) => (
-                        <option key={pm.slug} value={pm.slug}>{pm.label}</option>
-                    ))}
+                    {methods.map((pm) => <option key={pm.slug} value={pm.slug}>{pm.display_name}</option>)}
                 </select>
-                <select className="filter-select" value={sort} onChange={(e) => onSort(e.target.value)}>
-                    <option value="number">Sort by number</option>
-                    <option value="last_seen">Sort by last seen</option>
+                <select className="filter-select" aria-label="Order" value={sort} onChange={(e) => onSort(e.target.value)}>
+                    <option value="number">By number</option>
+                    <option value="last_seen">Last seen first</option>
                 </select>
-            </div>
-            <div className="results-count">
-                Showing {showing} of {total}
             </div>
         </div>
     );
@@ -135,36 +114,23 @@ function AgentRow({ agent: a, onEdit, isDeletedView, onRestore, onTogglePin, isP
     onTogglePin: (agent: Agent) => void;
     isPinning: boolean;
 }) {
-    const num = pad(a.display_number);
     const extra = a.payment_methods.length - 3;
-    const statusLabel = a.computed_status === 'live' ? 'Live' : a.computed_status === 'disabled' ? 'Disabled' : 'Offline';
-    const t2 = 'Coming in Task 2';
+    const statusLabel = a.computed_status === 'live' ? 'Online' : a.computed_status === 'disabled' ? 'Disabled' : 'Offline';
 
     return (
         <tr>
-            <td className="cell-id">{num}</td>
-            <td>
-                <div className={`cell-agent ${a.computed_status === 'disabled' ? 'disabled' : ''}`}>
-                    <div className="avatar">{num}</div>
-                    <div className="info">
-                        <div className="name">Agent {a.display_number}</div>
-                        <div className="username">@{a.telegram_username}</div>
-                    </div>
-                </div>
-            </td>
+            <td><AgentCell number={a.display_number} username={a.telegram_username} /></td>
             <td><span className={`status-pill ${a.computed_status}`}>{statusLabel}</span></td>
-            <td><span className="rank-cell-pill" title={a.rank_override_expires_at ? `Temporary until ${new Date(a.rank_override_expires_at).toLocaleString()}` : 'Normal level'}>Level {a.effective_rank ?? 5}{a.rank_override_expires_at && <span className="rank-cell-clock"> ⏱</span>}</span></td>
-            <td>
+            <td className="hide-phone"><span className="rank-cell-pill" title={a.rank_override_expires_at ? `Until ${new Date(a.rank_override_expires_at).toLocaleString()}` : 'Normal'}>{a.effective_rank ?? 5}{a.rank_override_expires_at && ' (for now)'}</span></td>
+            <td className="hide-phone">
                 <div className="bank-tags">
                     {a.payment_methods.slice(0, 3).map((pm) => <span key={pm.id} className="bank-tag">{pm.display_name}</span>)}
                     {extra > 0 && <span className="bank-tag">+{extra}</span>}
                 </div>
             </td>
-            <td className="cell-clicks clicks-zero">
-                <div className="today">{a.clicks_today}</div>
-                <div className="total">{a.clicks_total.toLocaleString()} total</div>
-            </td>
-            <td className={`cell-time ${a.computed_status === 'live' ? 'live' : ''}`}>
+            <td className="num">{a.clicks_today.toLocaleString()}</td>
+            <td className="num hide-phone">{a.clicks_total.toLocaleString()}</td>
+            <td className={`cell-time hide-phone ${a.computed_status === 'live' ? 'live' : ''}`}>
                 {a.computed_status === 'live' ? 'Online now' : formatLastSeen(a.last_status_change_at)}
             </td>
             <td>
@@ -176,7 +142,7 @@ function AgentRow({ agent: a, onEdit, isDeletedView, onRestore, onTogglePin, isP
                     ) : (
                         <>
                             <button
-                                className="icon-btn"
+                                className={`icon-btn${a.is_pinned ? ' is-on' : ''}`}
                                 onClick={() => onTogglePin(a)}
                                 disabled={isPinning || (a.computed_status !== 'live' && !a.is_pinned)}
                                 title={
@@ -187,11 +153,9 @@ function AgentRow({ agent: a, onEdit, isDeletedView, onRestore, onTogglePin, isP
                                             : 'Pin to top of lists'
                                 }
                             >
-                                <Pin size={13} fill={a.is_pinned ? 'currentColor' : 'none'} />
+                                <Pin size={16} fill={a.is_pinned ? 'currentColor' : 'none'} />
                             </button>
-                            <button className="icon-btn" onClick={() => onEdit(a.id)}><Pencil size={13} /></button>
-                            <button className="icon-btn" disabled title={t2}><RefreshCw size={13} /></button>
-                            <button className="icon-btn danger" disabled title={t2}><Trash2 size={13} /></button>
+                            <button className="icon-btn" title="Edit" onClick={() => onEdit(a.id)}><Pencil size={16} /></button>
                         </>
                     )}
                 </div>
@@ -211,6 +175,7 @@ export default function AgentsPage() {
     const [editingAgentId, setEditingAgentId] = useState<number | null>(null);
     const [isNewAgentOpen, setIsNewAgentOpen] = useState(false);
     const [agentsVersion, setAgentsVersion] = useState(0);
+    const [methods, setMethods] = useState<PaymentMethod[]>([]);
     const [pinningAgentId, setPinningAgentId] = useState<number | null>(null);
 
     // Restore flow
@@ -225,6 +190,12 @@ export default function AgentsPage() {
     const paymentMethod = params.get('payment_method') ?? '';
     const sort = params.get('sort') ?? 'number';
     const page = parseInt(params.get('page') ?? '1', 10);
+
+    useEffect(() => {
+        api.get('/api/admin/payment-methods')
+            .then((res) => setMethods(res.data.data))
+            .catch(() => setMethods([]));
+    }, []);
 
     useEffect(() => {
         if (params.get('new') !== '1') return;
@@ -337,16 +308,10 @@ export default function AgentsPage() {
     return (
         <>
             <div className="page-head">
-                <div>
-                    <h1>Agents</h1>
-                    <div className="subtitle">
-                        Manage all agents, tokens, and payment methods
-                        {meta.total > 0 && <> &middot; {meta.total} total</>}
-                    </div>
-                </div>
+                <h1>Agents{meta.total > 0 && ` (${meta.total})`}</h1>
                 <div className="page-actions">
                     <button className="btn btn-primary" onClick={() => setIsNewAgentOpen(true)}>
-                        <Plus size={14} /> New Agent
+                        <Plus size={18} /> Add agent
                     </button>
                 </div>
             </div>
@@ -358,7 +323,7 @@ export default function AgentsPage() {
                     onStatus={(v) => updateParam('status', v)}
                     onPayment={(v) => updateParam('payment_method', v)}
                     onSort={(v) => updateParam('sort', v)}
-                    showing={agents.length} total={meta.total}
+                    methods={methods}
                 />
 
                 {error && (
@@ -373,7 +338,6 @@ export default function AgentsPage() {
                     </div>
                 ) : agents.length === 0 ? (
                     <div className="empty-state">
-                        <div className="empty-icon">{hasFilters ? '\uD83D\uDD0D' : '\uD83D\uDC65'}</div>
                         <h3>{hasFilters ? 'No agents match your filters' : 'No agents yet'}</h3>
                         <p>{hasFilters ? 'Try adjusting your search or filters.' : 'Create your first agent to get started.'}</p>
                         {hasFilters && (
@@ -388,14 +352,14 @@ export default function AgentsPage() {
                             <table className="table">
                                 <thead>
                                     <tr>
-                                        <th className="col-id">#</th>
                                         <th>Agent</th>
                                         <th>Status</th>
-                                        <th>Rank</th>
-                                        <th>Payment Methods</th>
-                                        <th>Today / Total</th>
-                                        <th>Last Seen</th>
-                                        <th className="col-actions">Actions</th>
+                                        <th className="hide-phone">Level</th>
+                                        <th className="hide-phone">Payment methods</th>
+                                        <th className="num">Today</th>
+                                        <th className="num hide-phone">All clicks</th>
+                                        <th className="hide-phone">Last seen</th>
+                                        <th />
                                     </tr>
                                 </thead>
                                 <tbody>
