@@ -265,3 +265,37 @@ it('correctly handles EAT day boundary for adjacent events', function () {
     $row = DailyStat::where('agent_id', $this->agent->id)->sole();
     expect($row->deposit_clicks)->toBe(1);
 });
+
+it('never counts minutes that have not happened yet for a live agent', function () {
+    $agent = Agent::create(['display_number' => 91, 'telegram_username' => 'live_now', 'status' => 'active']);
+    Carbon::setTestNow('2026-04-28 11:00:00');
+    onlineEvent($agent, '2026-04-28 10:00:00', 120);
+    $agent->update(['live_until' => '2026-04-28 12:00:00']);
+
+    $day = app(DailyStatsService::class)->computeAgentDay(
+        $agent->id,
+        Carbon::parse('2026-04-28'),
+        Carbon::parse('2026-04-29'),
+    );
+
+    expect($day['minutes_live'])->toBe(60);
+    Carbon::setTestNow();
+});
+
+it('stops counting when an admin takes the agent offline', function () {
+    $agent = Agent::create(['display_number' => 92, 'telegram_username' => 'kicked', 'status' => 'active']);
+    onlineEvent($agent, '2026-04-28 10:00:00', 120);
+    StatusEvent::create([
+        'agent_id' => $agent->id,
+        'event_type' => StatusEvent::EVENT_TOKEN_REGENERATED,
+        'created_at' => Carbon::parse('2026-04-28 10:15:00'),
+    ]);
+
+    $day = app(DailyStatsService::class)->computeAgentDay(
+        $agent->id,
+        Carbon::parse('2026-04-28'),
+        Carbon::parse('2026-04-29'),
+    );
+
+    expect($day['minutes_live'])->toBe(15);
+});

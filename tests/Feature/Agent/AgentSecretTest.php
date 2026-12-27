@@ -306,31 +306,47 @@ test('updates last_used_at on token after API call', function () {
 });
 
 test('correctly computes live_time_today_minutes including overnight session straddling midnight', function () {
-    // Set "now" to 6:00 AM Addis Ababa (3:00 AM UTC) on April 28
-    Carbon::setTestNow(Carbon::create(2026, 4, 28, 3, 0, 0, 'UTC'));
+    // Online yesterday at 10 PM EAT, extended every hour, now 6 AM EAT.
+    Carbon::setTestNow('2026-04-27 22:00:00');
+    $this->postJson(goOnlineUrl($this->tokenValue), ['duration_minutes' => 60])->assertOk();
+    foreach (range(1, 8) as $i) {
+        Carbon::setTestNow(now()->addMinutes(59));
+        $this->postJson(extendUrl($this->tokenValue), ['duration_minutes' => 60])->assertOk();
+    }
+    Carbon::setTestNow('2026-04-28 06:00:00');
 
-    // Agent went online yesterday at 10 PM Addis (7 PM UTC = April 27 19:00 UTC)
-    StatusEvent::create([
-        'agent_id' => $this->agent->id,
-        'event_type' => StatusEvent::EVENT_WENT_ONLINE,
-        'duration_minutes' => 120,
-        'ip_address' => '127.0.0.1',
-        'created_at' => Carbon::create(2026, 4, 27, 19, 0, 0, 'UTC'),
-    ]);
+    // Only midnight to 6 AM belongs to today = 360 minutes
+    $this->getJson(stateUrl($this->tokenValue))
+        ->assertOk()
+        ->assertJsonPath('metrics.live_time_today_minutes', 360);
+});
 
-    // Agent is still live (live_until in the future)
-    $this->agent->update(['live_until' => now()->addHour()]);
+test('going online while already live extends the session instead of starting another', function () {
+    Carbon::setTestNow('2026-04-28 10:00:00');
+    foreach (range(1, 6) as $i) {
+        $this->postJson(goOnlineUrl($this->tokenValue), ['duration_minutes' => 60])->assertOk();
+        Carbon::setTestNow(now()->addMinutes(10));
+    }
 
-    $response = $this->getJson(stateUrl($this->tokenValue));
+    $this->getJson(stateUrl($this->tokenValue))
+        ->assertJsonPath('metrics.live_time_today_minutes', 60)
+        ->assertJsonPath('metrics.sessions_today', 1)
+        ->assertJsonPath('status.is_live', true);
+    expect(StatusEvent::where('event_type', StatusEvent::EVENT_EXTENDED)->count())->toBe(5);
+});
 
-    $response->assertOk();
+test('coming back seconds after the timer ran out does not count time twice', function () {
+    Carbon::setTestNow('2026-04-28 10:00:00');
+    $this->postJson(goOnlineUrl($this->tokenValue), ['duration_minutes' => 60])->assertOk();
+    // Back before the every-minute expiry check could log the first ending.
+    Carbon::setTestNow('2026-04-28 11:00:20');
+    $this->postJson(goOnlineUrl($this->tokenValue), ['duration_minutes' => 60])->assertOk();
+    Carbon::setTestNow('2026-04-28 12:05:00');
+    $this->artisan('agents:check-reminders');
 
-    // Midnight Addis = 9 PM UTC April 27 = 2026-04-27 21:00 UTC
-    // Now = 3:00 AM UTC April 28
-    // Expected: 6 hours (midnight to 6 AM) = 360 minutes
-    $liveMinutes = $response->json('metrics.live_time_today_minutes');
-    expect($liveMinutes)->toBeGreaterThanOrEqual(359)
-        ->toBeLessThanOrEqual(361);
+    $this->getJson(stateUrl($this->tokenValue))
+        ->assertJsonPath('metrics.live_time_today_minutes', 120)
+        ->assertJsonPath('metrics.sessions_today', 2);
 });
 
 // =============================================================
