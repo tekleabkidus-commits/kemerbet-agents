@@ -6,7 +6,7 @@
 
 Players had to scroll past the yellow top to reach the bank details and the button. Kidus approved a shorter top; `docs/mockups/player-pages.html` is updated to match.
 
-- The sentence "I want to deposit / withdraw" is gone from every page: the page name sits beside the back arrow, and only the amount and "ብር / ETB" remain. The ready amounts are smaller. Home is unchanged.
+- The sentence "I want to deposit / withdraw" is gone from every page: the page name sits beside the back arrow, and only the amount and "ብር / ETB" remain. The ready amounts are smaller. Home is unchanged, except that the "N agents online" line was removed afterwards at Kidus's request (the agent list still shows it).
 - Withdraw: details are in two columns, "My own agent" is under the main button. The button ends about 640px from the top (it was above 1,000px).
 - Notices on the two form pages are one line under the button; a tap opens the full text. Other pages show them in full.
 - **Saved bank accounts are kept.** They live on the player's phone (`kemerbet_payout_accounts`, unchanged) and are now shown above the form. Never rename that key or change its shape without a migration.
