@@ -1,15 +1,23 @@
 import { esc } from './util';
 import { I18N } from './i18n';
-import type { Lang, PublicAgent } from './types';
+import { DOTS, icon } from './ui';
+import type { AgentPaymentMethod, Lang, PublicAgent } from './types';
 
 // Agent card markup, shared by the classic list and the pair-rule list.
 // Players never see agent numbers: every card is simply "Agent" with a person
 // icon in the avatar.
 
-export const AGENT_ICON =
-  '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">' +
-  '<path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2.25c-4.14 0-7.5 2.35-7.5 5.25 0 .83.67 1.5 1.5 1.5h12c.83 0 1.5-.67 1.5-1.5 0-2.9-3.36-5.25-7.5-5.25Z"/>' +
-  '</svg>';
+export const FACE = `<span class="face">${icon('person', 25)}</span>`;
+
+/** "TeleBirr · M-Pesa" */
+export function bankNames(methods: AgentPaymentMethod[] | undefined): string {
+  return (methods ?? []).map((m) => `<span class="bank">${esc(m.display_name)}</span>`).join(' · ');
+}
+
+/** White card shown in place of agents. */
+export function renderEmpty(title: string, text: string): string {
+  return `<div class="none"><h3>${title}</h3><p>${text}</p></div>`;
+}
 
 export function formatLastSeen(isoTimestamp: string, lang: Lang): string {
   const t = I18N[lang];
@@ -42,51 +50,23 @@ export function renderCard(agent: PublicAgent, prefillMsg: string, lang: Lang): 
   const t = I18N[lang];
   const isLive = agent.status === 'live';
   const username = esc(agent.telegram_username);
-  const encodedMsg = encodeURIComponent(prefillMsg);
-  const depositUrl = `https://telegram.me/${username}?text=${encodedMsg}`;
+  const depositUrl = `https://telegram.me/${username}?text=${encodeURIComponent(prefillMsg)}`;
+  const methodsAttr = esc(JSON.stringify((agent.payment_methods || []).map((m) => m.slug)));
+  const attrs = `data-agent-id="${agent.id}" data-tg-user="${username}" data-payment-methods="${methodsAttr}"`;
 
-  const methodSlugs = (agent.payment_methods || []).map((m) => m.slug);
-  const methodsAttr = esc(JSON.stringify(methodSlugs));
+  const status = isLive
+    ? `<small class="true">${DOTS}${t.truly_online}</small>`
+    : `<small>${agent.last_seen_at ? formatLastSeen(agent.last_seen_at, lang) : t.recents_offline}</small>`;
 
-  const banks = (agent.payment_methods || [])
-    .map((m) => `<span class="bank">${esc(m.display_name)}</span>`)
-    .join('');
-
-  const statusLine = isLive
-    ? `<div class="waiting-text">
-         <span class="typing-dots"><span></span><span></span><span></span></span>
-         ${t.truly_online}
-       </div>`
-    : `<div class="last-seen">⏱ ${agent.last_seen_at ? formatLastSeen(agent.last_seen_at, lang) : ''}</div>`;
-
-  const badge = isLive
-    ? `<div class="badge live">${t.live_label}</div>`
-    : `<div class="badge offline">${t.offline_label}</div>`;
-
-  const depositLink = isLive
-    ? `<a href="${depositUrl}" class="deposit-btn" target="_blank" rel="noopener" data-agent-id="${agent.id}" data-tg-user="${username}" data-payment-methods="${methodsAttr}">
-         <span>${t.deposit}</span>
-         <span class="arrow">→</span>
-       </a>`
-    : `<button class="deposit-btn" data-agent-id="${agent.id}" data-tg-user="${username}" data-deposit-url="${esc(depositUrl)}" data-offline="true" data-payment-methods="${methodsAttr}">
-         <span>${t.deposit}</span>
-         <span class="arrow">→</span>
-       </button>`;
+  const button = isLive
+    ? `<a href="${depositUrl}" class="send" target="_blank" rel="noopener" ${attrs}>${t.deposit}${icon('send', 18)}</a>`
+    : `<button type="button" class="send line" ${attrs} data-deposit-url="${esc(depositUrl)}" data-offline="true">${t.deposit}</button>`;
 
   return `
     <div class="agent-card ${isLive ? 'live' : 'offline'}">
-      <div class="agent-top">
-        <div class="agent-name-wrap">
-          <div class="agent-avatar">${AGENT_ICON}</div>
-          <div>
-            <div class="agent-name">${t.agent}</div>
-          </div>
-        </div>
-        ${badge}
-      </div>
-      ${statusLine}
-      <div class="banks">${banks}</div>
-      ${depositLink}
+      ${FACE}
+      <div><b>${t.agent}</b>${status}<small>${bankNames(agent.payment_methods)}</small></div>
+      ${button}
     </div>
   `;
 }

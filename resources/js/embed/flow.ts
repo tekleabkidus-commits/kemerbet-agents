@@ -3,7 +3,6 @@ import { esc } from './util';
 import { noticeBodyHtml } from '../agent/noticeHtml';
 import { resolveRecents } from './recents';
 import {
-  buildTelegramUrl,
   fillTemplate,
   withdrawHere,
   withdrawWithoutAgent,
@@ -13,17 +12,36 @@ import {
 import { savePayout, suggestForBank, recentSaved, deletePayout } from './payouts';
 import { savePlayerId, deletePlayerId, suggestPlayerIds } from './playerids';
 import { detectPlayerId } from './autodetect';
-import { AGENT_ICON, renderCard } from './card';
+import { FACE, bankNames, renderCard, renderEmpty } from './card';
 import { fetchPair, syncLogin, displayOrder } from './pairing';
+import {
+  DOTS,
+  amountBoxHtml,
+  changeRow,
+  fmt,
+  icon,
+  isPlayable,
+  markQuick,
+  paint,
+  quickHtml,
+  readAmount,
+  saidAmount,
+  sentence,
+  setAmount,
+  topHtml,
+  videoCardHtml,
+  videoStripHtml,
+  wireVideoBoxes,
+} from './ui';
 import type { Lang, PublicAgent, PublicAgentsResponse } from './types';
 
 // ---------------------------------------------------------------------------
-// Phase 2 flow controller. Owns three screens rendered inside the shadow root:
-//   - home     (#screenHome)     : notice/recents/intent live here
-//   - amount   (#screenAmount)   : withdrawal amount entry
-//   - results  (#screenResults)  : capacity-matched agents
-// The existing agent list lives in the home screen's #liveGrid/#offlineGrid,
-// rendered by render.ts as before — untouched.
+// Flow controller for the player pages rendered inside the shadow root:
+//   - home     (#screenHome)     : deposit or withdraw, video, notices, recents
+//   - depask   (#screenDepAsk)   : deposit amount and Player ID
+//   - deposit  (#screenDeposit)  : agent list; the cards come from render.ts
+//   - amount   (#screenAmount)   : withdrawal amount and payout details
+//   - results  (#screenResults)  : agents who can pay that amount
 // ---------------------------------------------------------------------------
 
 export type ScreenName = 'home' | 'depask' | 'deposit' | 'amount' | 'results';
@@ -76,17 +94,27 @@ let resPairSeq = 0;
 /** Locked (read-only) Player ID, or the "not detected" block with a retry. */
 function pidBlockHtml(t: (typeof I18N)[Lang], detectedId: string | null, retryId: string): string {
   if (detectedId) {
-    return `
-      <div class="pid-note auto">${t.pid_locked_label}</div>
-      <div class="pf pf-locked">${esc(detectedId)}<span class="lock">\uD83D\uDD12</span></div>`;
+    return `<div class="field wide">${t.pid_locked_label}<div class="pf pf-locked">${esc(detectedId)}${icon('lock', 18)}</div></div>`;
   }
   return `
-    <div class="pid-missing">
+    <div class="pid-missing wide">
       <b>${t.pid_missing_title}</b>
       <span>${t.pid_missing_desc}</span>
-      <button class="pid-retry" id="${retryId}">${t.pid_retry}</button>
+      <button type="button" class="retry" id="${retryId}">${t.pid_retry}</button>
     </div>`;
 }
+
+/** Text or number input with its label above it. */
+function fieldHtml(id: string, label: string, value: string, cls = '', mode = 'text'): string {
+  return `<label class="field ${cls}">${label}<input class="pf" id="${id}" type="text" inputmode="${mode}" autocomplete="off" value="${esc(value)}" /></label>`;
+}
+
+/** Player ID input: filled from the login when possible, else typed. */
+function pidFieldHtml(t: (typeof I18N)[Lang], id: string, value: string, detected: boolean, chips: string): string {
+  const label = detected ? t.pid_auto_label : `${t.player_id_ph}<small>${t.pid_login_hint}</small>`;
+  return fieldHtml(id, label, value, 'wide') + chips;
+}
+
 let deepLinkHandled = false;
 let hashListenerAttached = false;
 
@@ -104,10 +132,6 @@ function wantsWithdrawDeepLink(): boolean {
   }
 }
 
-function fmt(n: number): string {
-  return n.toLocaleString('en-US');
-}
-
 export function showScreen(shadow: ShadowRoot, name: ScreenName): void {
   ['Home', 'DepAsk', 'Deposit', 'Amount', 'Results'].forEach((s) => {
     const el = shadow.getElementById('screen' + s);
@@ -115,7 +139,10 @@ export function showScreen(shadow: ShadowRoot, name: ScreenName): void {
   });
   const id = name === 'depask' ? 'screenDepAsk'
     : 'screen' + name.charAt(0).toUpperCase() + name.slice(1);
-  shadow.getElementById(id)?.scrollIntoView({ block: 'nearest' });
+  // Only when the top of the new page is out of view: a player who pressed a
+  // button at the bottom of a long page must not land in the middle of the next.
+  const el = shadow.getElementById(id);
+  if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
 }
 
 function noticeButtonHtml(label: string | null | undefined, url: string | null | undefined): string {
@@ -128,33 +155,8 @@ function noticeButtonHtml(label: string | null | undefined, url: string | null |
   } catch {
     return '';
   }
-  return `<a class="nb-action" href="${esc(raw)}" target="_blank" rel="noopener noreferrer">${esc(text)} →</a>`;
+  return `<a class="nb-action" href="${esc(raw)}" target="_blank" rel="noopener noreferrer">${esc(text)}${icon('go', 20)}</a>`;
 }
-
-function youTubeId(url: string): string | null {
-  if (!url) return null;
-  const patterns = [
-    /youtube\.com\/watch\?v=([\w\-_]+)/i,
-    /youtube\.com\/embed\/([\w\-_]+)/i,
-    /youtu\.be\/([\w\-_]+)/i,
-  ];
-  for (const p of patterns) {
-    const m = url.match(p);
-    if (m) return m[1];
-  }
-  return null;
-}
-
-function videoBoxHtml(title: string, sub: string, url: string): string {
-  return `
-    <div class="videobox" data-video="${esc(url)}">
-      <div class="vplay">\u25B6</div>
-      <b>${esc(title)}</b>
-      ${sub ? `<small>${esc(sub)}</small>` : ''}
-    </div>`;
-}
-
-const playerNoticeMarkup = new WeakMap<Element, string>();
 
 /** Refresh only notice boards so polling never resets a player's form. */
 function renderPlayerNoticeBoards(shadow: ShadowRoot, data: PublicAgentsResponse): void {
@@ -167,11 +169,7 @@ function renderPlayerNoticeBoards(shadow: ShadowRoot, data: PublicAgentsResponse
     const characters = Array.from(text);
     const isLong = characters.length > 180;
     const preview = characters.slice(0, 180).join('') + (isLong ? '…' : '');
-    const video = notice.video_url ?? '';
-    const playable = youTubeId(video) !== null
-      || /\.(mp4|webm|mov)(\?|#|$)/i.test(video)
-      || /(?:iframe|player)\.mediadelivery\.net\//i.test(video);
-    const media = playable ? videoBoxHtml(t.withdraw_howto, '', video) : '';
+    const media = videoStripHtml(t.video_watch, notice.video_url);
     const action = noticeButtonHtml(notice.button_label, notice.button_url);
     const content = isLong || media
       ? `<details class="nb-details">
@@ -180,20 +178,21 @@ function renderPlayerNoticeBoards(shadow: ShadowRoot, data: PublicAgentsResponse
         </details>`
       : body + action;
     return `<article class="notice player-notice-board" data-notice-id="${notice.id}" aria-label="${esc(t.notice_board)}">
-      <div class="nb-tag">${notice.priority === 'urgent' ? '\uD83D\uDCE3' : '\uD83D\uDCCC'} ${esc(notice.title || t.notice_board)}</div>
-      ${content}
+      ${icon('news', 24)}
+      <div>
+        <div class="nb-tag">${esc(notice.title || t.notice_board)}</div>
+        ${content}
+      </div>
     </article>`;
   }).join('');
 
   shadow.querySelectorAll('[data-player-notices]').forEach((container) => {
-    if (playerNoticeMarkup.get(container) === markup) return;
     const expanded = new Set(Array.from(container.querySelectorAll('details[open]'))
       .map((details) => details.closest('[data-notice-id]')?.getAttribute('data-notice-id')));
-    container.innerHTML = markup;
+    if (!paint(container, markup)) return;
     container.querySelectorAll<HTMLDetailsElement>('details').forEach((details) => {
       details.open = expanded.has(details.closest('[data-notice-id]')?.getAttribute('data-notice-id'));
     });
-    playerNoticeMarkup.set(container, markup);
   });
   wireVideoBoxes(shadow);
 }
@@ -222,22 +221,17 @@ export function renderHomeExtras(deps: FlowDeps): void {
   const lang = getLang();
   const t = I18N[lang];
 
-  // MASTER SWITCH — withdrawals disabled: the widget behaves like the classic
-  // deposit-only embed. No intent chooser; the player lands directly on the
-  // agent list (deposit screen) with its back button hidden. Player notices
-  // remain visible on both the questionnaire and the agent list.
+  // MASTER SWITCH — withdrawals disabled: no intent chooser, the player lands
+  // directly on the deposit questionnaire, which then has no back arrow. Player
+  // notices stay visible on both the questionnaire and the agent list.
   const withdrawalsOn = data.settings.withdrawals_enabled !== false;
-  const depBack = shadow.querySelector('#screenDeposit .backrow') as HTMLElement | null;
   if (!withdrawalsOn) {
-    if (depBack) depBack.style.display = 'none';
     // Land on the deposit questionnaire unless the player already moved past it.
     const active = shadow.querySelector('.screen.active') as HTMLElement | null;
     if (!active || active.id === 'screenHome') {
       renderDepAskScreen(deps);
       showScreen(shadow, 'depask');
     }
-  } else if (depBack) {
-    depBack.style.display = '';
   }
 
   // Deep link: open the withdrawal screen directly (one click from anywhere on
@@ -265,27 +259,13 @@ export function renderHomeExtras(deps: FlowDeps): void {
 
   // Player notices are always inline, including direct deposit/withdrawal entry.
   renderPlayerNoticeBoards(shadow, data);
-  // Deposit how-to on the deposit agent list screen.
-  const depHowtoWrap = shadow.getElementById('depHowtoWrap');
-  if (depHowtoWrap) {
-    const dep = data.settings.deposit_howto_video_url || '';
-    depHowtoWrap.innerHTML = dep ? videoBoxHtml(t.howto_dep_title, '', dep) : '';
-  }
+  renderDepositTop(deps);
 
-  // How-to videos card (deposit + withdraw) on the home notice board.
+  // Home shows only the withdrawal video, big.
   const howtoWrap = shadow.getElementById('howtoWrap');
   if (howtoWrap) {
-    const dep = data.settings.deposit_howto_video_url || '';
-    const wd = data.settings.withdrawal_howto_video_url || '';
-    if (!withdrawalsOn || (!dep && !wd)) {
-      howtoWrap.innerHTML = '';
-    } else {
-      howtoWrap.innerHTML = `
-        <div class="notice">
-          ${dep ? videoBoxHtml(t.howto_dep_title, '', dep) : ''}
-          ${wd ? videoBoxHtml(t.howto_wd_title, '', wd) : ''}
-        </div>`;
-    }
+    paint(howtoWrap, withdrawalsOn ? videoCardHtml(t.howto_wd_title, data.settings.withdrawal_howto_video_url) : '');
+    wireVideoBoxes(shadow);
   }
 
   const recentsWrap = shadow.getElementById('recentsWrap');
@@ -295,7 +275,7 @@ export function renderHomeExtras(deps: FlowDeps): void {
       if (recents.length === 0) {
         recentsWrap.style.display = 'none';
       } else {
-        recentsWrap.style.display = 'block';
+        recentsWrap.style.display = '';
         const rows = recents
           .map((r) => {
             const a = r.agent;
@@ -304,17 +284,14 @@ export function renderHomeExtras(deps: FlowDeps): void {
             // Which transaction button: match the intent they last used.
             const isWithdraw = r.entry.intent === 'withdrawal';
             const mainLabel = isWithdraw ? t.intent_withdraw : t.deposit;
-            const mainClass = online ? (isWithdraw ? 'wdr' : 'dep') : 'grey';
+            const line = online ? '' : ' line';
             return `
-              <div class="recent${online ? '' : ' is-off'}">
-                <div class="agent-avatar ${online ? 'live' : 'off'}">${AGENT_ICON}</div>
-                <div class="rc-mid">
-                  <div class="rc-name">${t.agent}</div>
-                  <div class="rc-sub">${sub}</div>
-                </div>
-                <div class="rc-btns">
-                  <button class="btn-s ${mainClass}" data-recent-main data-agent-id="${a.id}" data-intent="${r.entry.intent}">${mainLabel}</button>
-                  <button class="btn-s line" data-recent-contact data-agent-id="${a.id}">${t.recents_contact}</button>
+              <div class="agent-card ${online ? 'live' : 'offline'}">
+                ${FACE}
+                <div><b>${t.agent}</b><small>${sub}</small></div>
+                <div class="pair-btns">
+                  <button type="button" class="send${line}" data-recent-main data-agent-id="${a.id}" data-intent="${r.entry.intent}">${mainLabel}</button>
+                  <button type="button" class="send line" data-recent-contact data-agent-id="${a.id}">${t.recents_contact}</button>
                 </div>
               </div>`;
           })
@@ -326,10 +303,46 @@ export function renderHomeExtras(deps: FlowDeps): void {
       recentsWrap.style.display = 'none';
     }
   }
+}
 
-  // Intent labels (static text set once; refresh on lang change)
-  const iq = shadow.getElementById('intentQuestion');
-  if (iq) iq.textContent = t.intent_question;
+/**
+ * Yellow top of the deposit agent list: what the player chose, and the deposit
+ * video. The admin's "video for new players" fills in for a new player when
+ * there is no deposit video.
+ */
+export function renderDepositTop(deps: FlowDeps): void {
+  const { shadow, getData } = deps;
+  const data = getData();
+  const wrap = shadow.getElementById('depTop');
+  if (!data || !wrap) return;
+  const t = I18N[getLang()];
+  const newPlayer = isNewVisitor();
+  const howto = data.settings.deposit_howto_video_url;
+  const video = isPlayable(howto) ? howto : newPlayer ? data.settings.onboarding_video_url : '';
+  paint(wrap, topHtml({
+    cls: 'small',
+    back: 'depask',
+    video: videoStripHtml(t.howto_dep_title, video),
+    body: sentence(t.say_deposit, saidAmount(currentDeposit.amount))
+      + changeRow(`${t.player_id_ph} ${currentDeposit.playerId.trim()}`, 'depask'),
+  }));
+  wireVideoBoxes(shadow);
+}
+
+const FIRST_SEEN_KEY = 'kemerbet_first_seen_at';
+
+/** New = first opened these pages on this phone less than 24 hours ago. */
+function isNewVisitor(): boolean {
+  try {
+    const firstSeen = parseInt(localStorage.getItem(FIRST_SEEN_KEY) ?? '', 10);
+    if (isNaN(firstSeen)) {
+      localStorage.setItem(FIRST_SEEN_KEY, String(Date.now()));
+      return true;
+    }
+    return Date.now() - firstSeen < 24 * 60 * 60 * 1000;
+  } catch {
+    return true;
+  }
 }
 
 // ---- AMOUNT ----------------------------------------------------------------
@@ -348,17 +361,16 @@ export function getDepositMessage(data: PublicAgentsResponse): string | null {
 
 function playerIdChips(ids: string[], inputId: string): string {
   if (ids.length === 0) return '';
-  return `<div class="pid-row" data-pid-input="${inputId}">${ids
-    .map((id) => `<span class="pid-chip"><button class="pid-use" data-pid="${esc(id)}">${esc(id)}</button><button class="pid-x" data-pid-del="${esc(id)}">\u00d7</button></span>`)
+  return `<div class="pid-row wide" data-pid-input="${inputId}">${ids
+    .map((id) => `<span class="pid-chip"><button type="button" class="pid-use" data-pid="${esc(id)}">${esc(id)}</button><button type="button" class="del pid-x" data-pid-del="${esc(id)}" aria-label="Delete ${esc(id)}">${icon('x', 16)}</button></span>`)
     .join('')}</div>`;
 }
 
-function wirePlayerIdChips(deps: FlowDeps, rerender: () => void, onPick: (id: string) => void): void {
-  const { shadow } = deps;
-  shadow.querySelectorAll('.pid-row .pid-use').forEach((b) =>
+function wirePlayerIdChips(root: HTMLElement, rerender: () => void, onPick: (id: string) => void): void {
+  root.querySelectorAll('.pid-row .pid-use').forEach((b) =>
     b.addEventListener('click', () => onPick((b as HTMLElement).dataset.pid || '')),
   );
-  shadow.querySelectorAll('.pid-row .pid-x').forEach((b) =>
+  root.querySelectorAll('.pid-row .pid-x').forEach((b) =>
     b.addEventListener('click', () => {
       deletePlayerId((b as HTMLElement).dataset.pidDel || '');
       rerender();
@@ -376,12 +388,8 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
   if (!wrap) return;
   const pair = isPairMode(data);
 
-  const quick = (data.settings.deposit_quick_amounts ?? [])
-    .map((v) => `<button class="q" data-dep-quick="${v}">${fmt(v)}</button>`)
-    .join('');
-
-  // Amount is never remembered — every visit starts empty (a "Try again"
-  // after logging in keeps what the player already typed).
+  // Amount is never remembered — every visit from Home starts empty. Coming back
+  // from the list with "Change", switching language or "Try again" keeps it.
   if (!opts.keepAmount) currentDeposit.amount = 0;
 
   // Auto-detect the player ID from the host page. The CURRENT session's ID is
@@ -407,25 +415,25 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
     }
   }
 
-  const depHowto = data.settings.deposit_howto_video_url || '';
+  const hasHome = data.settings.withdrawals_enabled !== false;
   wrap.innerHTML = `
-    <div class="backrow" id="depAskBack"><button class="backbtn" data-nav="home">\u2190</button><h2>${t.intent_deposit}</h2></div>
-    <div data-player-notices></div>
-    ${depHowto ? videoBoxHtml(t.howto_dep_title, '', depHowto) : ''}
-    <div class="payout">
-      <div class="payout-title">${t.depask_title}</div>
-      <div class="amt-line" style="justify-content:flex-start;padding:0 2px 7px">
-        <input id="depAmtInput" type="text" inputmode="numeric" placeholder="0" value="${opts.keepAmount && currentDeposit.amount > 0 ? fmt(currentDeposit.amount) : ''}" style="width:130px;background:transparent;border:0;outline:0;color:var(--text-light);font:900 26px 'Inter',sans-serif" />
-        <b>ETB</b>
+    ${topHtml({
+      cls: 'big',
+      back: hasHome ? 'home' : null,
+      video: videoStripHtml(t.howto_dep_title, data.settings.deposit_howto_video_url),
+      body: sentence(t.say_deposit, amountBoxHtml('depAmtInput', t.depask_title, currentDeposit.amount))
+        + `<p class="hint">${t.amount_hint}</p>`
+        + quickHtml(data.settings.deposit_quick_amounts ?? [], 'dep-quick'),
+    })}
+    <div class="in">
+      <div data-player-notices></div>
+      <div class="form">
+        ${pair
+          ? pidBlockHtml(t, detectedId, 'depPidRetry')
+          : pidFieldHtml(t, 'depPidInput', currentDeposit.playerId, !!detectedId, playerIdChips(depIds.slice(0, 4), 'depPidInput'))}
       </div>
-      ${quick ? `<div class="quick" style="margin:8px 0 4px">${quick}</div>` : ''}
-      ${pair
-        ? `<div style="margin-top:8px">${pidBlockHtml(t, detectedId, 'depPidRetry')}</div>`
-        : `<div class="pid-note${detectedId ? ' auto' : ''}" style="margin-top:8px">${detectedId ? t.pid_auto_label : t.pid_login_hint}</div>
-      <input class="pf" id="depPidInput" type="text" autocomplete="off" placeholder="${t.player_id_ph}" value="${esc(currentDeposit.playerId)}" />
-      ${playerIdChips(depIds.slice(0, 4), 'depPidInput')}`}
+      <button type="button" class="go" id="depGo" disabled>${t.depask_see_agents}${icon('go')}</button>
     </div>
-    <button class="bigcta" id="depGo" disabled>${t.depask_see_agents}</button>
   `;
 
   renderPlayerNoticeBoards(shadow, data);
@@ -435,9 +443,8 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
 
   const recompute = () => {
     if (!amt || !go) return;
-    const raw = amt.value.replace(/[^0-9]/g, '');
-    currentDeposit.amount = parseInt(raw || '0', 10);
-    if (raw) amt.value = fmt(currentDeposit.amount);
+    currentDeposit.amount = readAmount(amt);
+    markQuick(wrap, currentDeposit.amount);
     // Pair mode has no ID input: the detected ID set above stays untouched.
     if (!pair) currentDeposit.playerId = pid?.value ?? '';
     go.disabled = !(currentDeposit.amount > 0 && currentDeposit.playerId.trim() !== '');
@@ -446,11 +453,11 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
   pid?.addEventListener('input', recompute);
   shadow.querySelectorAll('#screenDepAsk [data-dep-quick]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (amt) amt.value = fmt(parseInt((b as HTMLElement).dataset.depQuick!, 10));
+      if (amt) setAmount(amt, parseInt((b as HTMLElement).dataset.depQuick!, 10));
       recompute();
     }),
   );
-  wirePlayerIdChips(deps, () => renderDepAskScreen(deps), (id) => {
+  wirePlayerIdChips(wrap, () => renderDepAskScreen(deps, { keepAmount: true }), (id) => {
     if (pid) pid.value = id;
     recompute();
   });
@@ -462,6 +469,7 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
   recompute();
   go?.addEventListener('click', () => {
     if (currentDeposit.amount > 0 && currentDeposit.playerId.trim() !== '') {
+      renderDepositTop(deps);
       if (pair) {
         showScreen(shadow, 'deposit');
         renderDepositPair(deps, true);
@@ -471,6 +479,15 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
       showScreen(shadow, 'deposit');
     }
   });
+}
+
+/** Grey rows shown while agents are being fetched. */
+export function loadingHtml(text: string): string {
+  return `<h2 role="status">${text}</h2>${'<div class="wait"></div>'.repeat(4)}`;
+}
+
+function errorHtml(t: (typeof I18N)[Lang], retryId: string): string {
+  return `<div class="none"><h3>${t.pair_error}</h3><button type="button" class="retry" id="${retryId}">${t.pid_retry}</button></div>`;
 }
 
 // ---- PAIR RULE: deposit list -------------------------------------------------
@@ -504,7 +521,7 @@ export function renderDepositPair(deps: FlowDeps, fresh: boolean): void {
   if (fresh) {
     depPairAgents = [];
     depPairIds = [];
-    grid.innerHTML = `<div class="empty-state"><h3>${t.pair_loading}</h3></div>`;
+    grid.innerHTML = loadingHtml(t.pair_loading);
   }
 
   const seq = ++depPairSeq;
@@ -522,12 +539,7 @@ export function renderDepositPair(deps: FlowDeps, fresh: boolean): void {
     .catch(() => {
       if (seq !== depPairSeq) return;
       if (!fresh && depPairAgents.length > 0) return; // keep the last good list
-      grid.innerHTML = `
-        <div class="empty-state">
-          <div class="icon">!</div>
-          <h3>${t.pair_error}</h3>
-          <button class="pid-retry pair-retry" id="depPairRetry">${t.pid_retry}</button>
-        </div>`;
+      grid.innerHTML = errorHtml(t, 'depPairRetry');
       shadow.getElementById('depPairRetry')?.addEventListener('click', () => renderDepositPair(deps, true));
     });
 }
@@ -541,12 +553,7 @@ function paintDepositPair(deps: FlowDeps): void {
   if (!grid) return;
 
   if (depPairAgents.length === 0) {
-    grid.innerHTML = `
-      <div class="empty-state">
-        <div class="icon">\u25CB</div>
-        <h3>${t.no_agents_title}</h3>
-        <p>${t.pair_none_desc}</p>
-      </div>`;
+    grid.innerHTML = renderEmpty(t.no_agents_title, t.pair_none_desc);
     return;
   }
 
@@ -569,26 +576,25 @@ export function refreshPairScreens(deps: FlowDeps, refetch: boolean): void {
   else paintDepositPair(deps);
 }
 
-export function renderAmountScreen(deps: FlowDeps): void {
+export function renderAmountScreen(deps: FlowDeps, opts: { keepAmount?: boolean } = {}): void {
   const { shadow, getData } = deps;
   const data = getData();
   if (!data) return;
   const lang = getLang();
   const t = I18N[lang];
   const min = data.settings.withdrawal_min ?? 200;
-  const howto = data.settings.withdrawal_howto_video_url ?? '';
 
   const wrap = shadow.getElementById('screenAmount');
   if (!wrap) return;
 
   const requirePayout = data.settings.withdrawal_require_payout_details !== false;
-  const wQuick = (data.settings.withdrawal_quick_amounts ?? [])
-    .map((v) => `<button class="q" data-wq="${v}">${fmt(v)}</button>`)
-    .join('');
   const banks = data.settings.withdrawal_bank_options ?? [];
   const bankOpts = ['<option value="">' + t.payout_bank_ph + '</option>']
     .concat(banks.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`))
     .join('');
+
+  // As on the deposit page: every visit starts empty, a repaint keeps the amount.
+  if (!opts.keepAmount) currentAmount = 0;
 
   // Current session's ID is authoritative (see deposit screen note). Pair
   // mode: the detected ID is the only source — locked, never typed.
@@ -611,50 +617,47 @@ export function renderAmountScreen(deps: FlowDeps): void {
         .filter((id) => !savedIds.includes(id))
         .slice(0, 4 - saved.length);
   const savedHtml = saved.length
-    ? `<div class="payout-saved" id="payoutSaved">${saved
+    ? `<div class="stack wide" id="payoutSaved">${saved
         .map(
           (s, i) =>
-            `<div class="psug" data-sug="${i}"><button class="psug-x" data-del="${i}" aria-label="Delete">\u2715</button><span class="psug-name">${esc(s.name)}</span><span class="psug-meta">${esc(s.bank)} \u00b7 ${esc(s.account)}${s.playerId && !pair ? ' \u00b7 ID ' + esc(s.playerId) : ''}</span></div>`,
+            `<div class="psug" data-sug="${i}"><button type="button" class="psug-use"><b>${esc(s.name)}</b><small>${esc(s.bank)} · ${esc(s.account)}</small>${s.playerId && !pair ? `<small>ID ${esc(s.playerId)}</small>` : ''}</button><button type="button" class="del" data-del="${i}" aria-label="Delete ${esc(s.bank)}">${icon('x', 18)}</button></div>`,
         )
         .join('')}</div>`
     : '';
 
   const pidHtml = pair
     ? pidBlockHtml(t, detectedId, 'wdPidRetry')
-    : `<div class="pid-note${detectedId ? ' auto' : ''}">${detectedId ? t.pid_auto_label : t.pid_login_hint}</div>
-      <input class="pf" id="pfPlayerId" type="text" autocomplete="off" placeholder="${t.player_id_ph}" value="${esc(currentWPlayerId)}" />
-      ${playerIdChips(wdIdChips, 'pfPlayerId')}`;
+    : pidFieldHtml(t, 'pfPlayerId', currentWPlayerId, !!detectedId, playerIdChips(wdIdChips, 'pfPlayerId'));
 
-  const payoutHtml = requirePayout
-    ? `
-    <div class="payout">
-      <div class="payout-title">${t.payout_title}</div>
+  // The Player ID is always needed to continue, so it is always asked for, also
+  // when the admin does not require the bank details.
+  const payoutHtml = `
+    <h2>${requirePayout ? t.payout_title : t.player_id_ph}</h2>
+    <div class="form">
       ${pidHtml}
-      <input class="pf" id="pfName" type="text" autocomplete="off" placeholder="${t.payout_name_ph}" value="${esc(currentPayout.name)}" />
-      <select class="pf" id="pfBank">${bankOpts}</select>
-      <input class="pf" id="pfAccount" type="text" inputmode="numeric" autocomplete="off" placeholder="${t.payout_account_ph}" value="${esc(currentPayout.account)}" />
-      ${savedHtml}
-    </div>`
-    : pair
-      ? `<div class="payout">${pidHtml}</div>`
-      : '';
+      ${requirePayout
+        ? `<label class="field wide">${t.payout_bank_label}<select class="pf" id="pfBank">${bankOpts}</select></label>
+      ${fieldHtml('pfName', t.payout_name_ph, currentPayout.name, 'wide')}
+      ${fieldHtml('pfAccount', t.payout_account_ph, currentPayout.account, 'wide', 'numeric')}
+      ${savedHtml}`
+        : ''}
+    </div>`;
 
   wrap.innerHTML = `
-    <div class="backrow"><button class="backbtn" data-nav="home">\u2190</button><h2>${t.withdraw_title}</h2></div>
-    <div data-player-notices></div>
-    ${howto ? videoBoxHtml(t.howto_wd_title, t.withdraw_howto_sub, howto) : ''}
-    ${payoutHtml}
-    <div class="amount-wrap">
-      <label>${t.withdraw_amount_label}</label>
-      <div class="amt-line">
-        <input id="amtInput" type="text" inputmode="numeric" placeholder="0" />
-        <b>ETB</b>
-      </div>
-      <div class="amt-hint" id="amtHint">${t.withdraw_min_prefix} ${fmt(min)} ETB</div>
+    ${topHtml({
+      back: 'home',
+      video: videoStripHtml(t.howto_wd_title, data.settings.withdrawal_howto_video_url),
+      body: sentence(t.say_withdraw, amountBoxHtml('amtInput', t.withdraw_amount_label, currentAmount))
+        + `<p class="min" id="amtHint">${t.withdraw_min_prefix} ${fmt(min)} ETB</p>`
+        + `<p class="hint">${t.amount_hint}</p>`
+        + quickHtml(data.settings.withdrawal_quick_amounts ?? [], 'wq', 'three'),
+    })}
+    <div class="in">
+      <div data-player-notices></div>
+      ${payoutHtml}
+      ${ownAgentHtml(t, 'ownAgentBtn')}
+      <button type="button" class="go" id="amtGo" disabled>${t.withdraw_see_agents}${icon('go')}</button>
     </div>
-    ${wQuick ? `<div class="quick">${wQuick}</div>` : ''}
-    <button class="bigcta" id="amtGo" disabled>${t.withdraw_see_agents}</button>
-    <button class="ownagent" id="ownAgentBtn"><span class="ow">${t.withdraw_own_agent}<small>${t.withdraw_own_agent_desc}</small></span><span>\u2192</span></button>
   `;
 
   renderPlayerNoticeBoards(shadow, data);
@@ -691,9 +694,8 @@ export function renderAmountScreen(deps: FlowDeps): void {
 
   const recompute = () => {
     if (!input || !hint || !go) return;
-    const raw = input.value.replace(/[^0-9]/g, '');
-    currentAmount = parseInt(raw || '0', 10);
-    if (raw) input.value = fmt(currentAmount);
+    currentAmount = readAmount(input);
+    markQuick(wrap, currentAmount);
     const amountOk = currentAmount >= min;
     if (currentAmount > 0 && currentAmount < min) {
       hint.textContent = `${t.withdraw_min_error} ${fmt(min)} ETB`;
@@ -708,7 +710,7 @@ export function renderAmountScreen(deps: FlowDeps): void {
   input?.addEventListener('input', recompute);
   shadow.querySelectorAll('#screenAmount [data-wq]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (input) input.value = fmt(parseInt((b as HTMLElement).dataset.wq!, 10));
+      if (input) setAmount(input, parseInt((b as HTMLElement).dataset.wq!, 10));
       recompute();
     }),
   );
@@ -727,13 +729,13 @@ export function renderAmountScreen(deps: FlowDeps): void {
     recompute();
   });
 
-  wirePlayerIdChips(deps, () => renderAmountScreen(deps), (pid) => {
+  wirePlayerIdChips(wrap, () => renderAmountScreen(deps, { keepAmount: true }), (pid) => {
     if (pfPlayerId) pfPlayerId.value = pid;
     syncPayout();
     recompute();
   });
   // Pair mode, ID not detected: re-check after the player logs in.
-  shadow.getElementById('wdPidRetry')?.addEventListener('click', () => renderAmountScreen(deps));
+  shadow.getElementById('wdPidRetry')?.addEventListener('click', () => renderAmountScreen(deps, { keepAmount: true }));
 
   // Saved-account suggestions: clicking a card fills ALL three fields,
   // replacing whatever was there. The ✕ deletes that saved account instead.
@@ -747,7 +749,7 @@ export function renderAmountScreen(deps: FlowDeps): void {
         // delete this saved account, then re-render the screen
         e.stopPropagation();
         deletePayout(s.bank, s.account);
-        renderAmountScreen(deps);
+        renderAmountScreen(deps, { keepAmount: true });
         return;
       }
       if (pfName) pfName.value = s.name;
@@ -771,9 +773,13 @@ export function renderAmountScreen(deps: FlowDeps): void {
     toast(shadow, cashierToastMsg(path));
     withdrawWithoutAgent(path);
   });
-  shadow.querySelector('#screenAmount [data-nav="home"]')?.addEventListener('click', () => showScreen(shadow, 'home'));
   wireVideoBoxes(shadow);
   recompute();
+}
+
+/** "My own agent": straight to the site's own withdrawal page. */
+function ownAgentHtml(t: (typeof I18N)[Lang], id: string): string {
+  return `<button type="button" class="own" id="${id}"><span>${t.withdraw_own_agent}<small>${t.withdraw_own_agent_desc}</small></span>${icon('go')}</button>`;
 }
 
 /** Copy text to the clipboard (secure-context API with a fallback). */
@@ -895,13 +901,16 @@ export function renderResultsScreen(deps: FlowDeps, amount: number): void {
   paintResults(deps, amount, list, showNone);
 }
 
+type ResultsState = 'ready' | 'loading' | 'error';
+let lastResults: [amount: number, list: PublicAgent[], showNone: boolean, state: ResultsState] | null = null;
+
 /** Paint the withdrawal results screen (both modes) and wire its buttons. */
 function paintResults(
   deps: FlowDeps,
   amount: number,
   list: PublicAgent[],
   showNone: boolean,
-  state: 'ready' | 'loading' | 'error' = 'ready',
+  state: ResultsState = 'ready',
 ): void {
   const { shadow, getData } = deps;
   const data = getData();
@@ -911,54 +920,51 @@ function paintResults(
 
   const wrap = shadow.getElementById('screenResults');
   if (!wrap) return;
+  lastResults = [amount, list, showNone, state];
 
   const cards = list
     .map((a) => {
       const covers = (a.withdrawal_max ?? 0) >= amount;
-      // Show the agent's WITHDRAWAL banks (what they pay out to), not deposit.
-      const banks = (a.withdrawal_methods || [])
-        .map((m) => `<span class="bank">${esc(m.display_name)}</span>`)
-        .join('');
       const label = covers ? t.results_withdraw_here : t.results_withdraw_partial;
       return `
-        <div class="agent-card live">
-          <div class="agent-top">
-            <div class="agent-name-wrap"><div class="agent-avatar live">${AGENT_ICON}</div><div class="agent-name">${t.agent}</div></div>
-            <span class="cap-chip">${t.results_cap_prefix} ${fmt(a.withdrawal_max ?? 0)} ETB</span>
-          </div>
-          <div class="waiting-text"><span class="typing-dots"><span></span><span></span><span></span></span>${t.results_ready}</div>
-          <button class="idchip" data-copy-id="${esc(a.withdrawal_id ?? '')}">${t.results_id_label}: <b>${esc(a.withdrawal_id ?? '')}</b> \u29C9</button>
-          <div class="banks">${banks}</div>
-          <button class="deposit-btn gold" data-withdraw-here data-agent-id="${a.id}"><span>${label}</span><span>\u2192</span></button>
+        <div class="agent-card live pay">
+          ${FACE}
+          <div><b>${t.agent}</b><small class="true">${DOTS}${t.results_ready}</small><small>${bankNames(a.withdrawal_methods)}</small></div>
+          <span class="cap"><small>${t.results_cap_prefix}</small>${fmt(a.withdrawal_max ?? 0)}</span>
+          <button type="button" class="idchip" data-copy-id="${esc(a.withdrawal_id ?? '')}"><span>${t.results_id_label}: <b>${esc(a.withdrawal_id ?? '')}</b></span>${icon('copy', 20)}</button>
+          <button type="button" class="send" data-withdraw-here data-agent-id="${a.id}">${label}${icon('send', 18)}</button>
         </div>`;
     })
     .join('');
 
+  const heading = state !== 'ready'
+    ? ''
+    : showNone
+      ? renderEmpty(t.results_none_title, list.length > 0 ? t.results_none_desc : t.pair_none_desc)
+      : `<h2>${t.results_title}</h2>`;
   const listHtml = state === 'loading'
-    ? `<div class="empty-state"><h3>${t.pair_loading}</h3></div>`
+    ? loadingHtml(t.pair_loading)
     : state === 'error'
-      ? `<div class="empty-state"><div class="icon">!</div><h3>${t.pair_error}</h3><button class="pid-retry pair-retry" id="resPairRetry">${t.pid_retry}</button></div>`
+      ? errorHtml(t, 'resPairRetry')
       : cards;
 
-  const wHowto = data.settings.withdrawal_howto_video_url || '';
   wrap.innerHTML = `
-    <div class="backrow"><button class="backbtn" data-nav="amount">\u2190</button><h2>${t.results_title}</h2></div>
-    <div data-player-notices></div>
-    ${wHowto ? videoBoxHtml(t.howto_wd_title, '', wHowto) : ''}
-    <div class="res-head">
-      <div><small>${t.results_withdrawing}</small><b>${fmt(amount)} ETB</b></div>
-      <button data-nav="amount">${t.results_change}</button>
+    ${topHtml({
+      cls: 'small',
+      back: 'amount',
+      video: videoStripHtml(t.howto_wd_title, data.settings.withdrawal_howto_video_url),
+      body: sentence(t.say_withdraw, saidAmount(amount)) + changeRow(currentPayout.bank, 'amount'),
+    })}
+    <div class="in">
+      <div data-player-notices></div>
+      ${heading}
+      <div class="agent-grid" id="resList">${listHtml}</div>
+      ${ownAgentHtml(t, 'ownAgentBtn2')}
     </div>
-    <button class="ownagent" style="margin:0 0 15px" id="ownAgentBtn2"><span class="ow">${t.withdraw_own_agent}<small>${t.withdraw_own_agent_desc}</small></span><span>\u2192</span></button>
-    ${showNone ? `<div class="nores"><h4>${t.results_none_title}</h4><p>${t.results_none_desc}</p></div>` : ''}
-    <div class="agent-grid" id="resList">${listHtml}</div>
   `;
 
   renderPlayerNoticeBoards(shadow, data);
   // wiring
-  shadow.querySelectorAll('#screenResults [data-nav="amount"]').forEach((b) =>
-    b.addEventListener('click', () => showScreen(shadow, 'amount')),
-  );
   shadow.getElementById('resPairRetry')?.addEventListener('click', () => renderResultsScreen(deps, amount));
   shadow.getElementById('ownAgentBtn2')?.addEventListener('click', () => {
     const path = data.settings.withdrawal_redirect_path;
@@ -1027,38 +1033,15 @@ export function handleRecentContact(deps: FlowDeps, agentId: number): void {
   window.open(`https://telegram.me/${encodeURIComponent(dirEntry.telegram_username)}`, '_blank', 'noopener');
 }
 
-// ---- video boxes -----------------------------------------------------------
+// ---- language ----------------------------------------------------------------
 
-const wiredVideoBoxes = new WeakSet<Element>();
-
-export function wireVideoBoxes(shadow: ShadowRoot): void {
-  shadow.querySelectorAll('.videobox').forEach((box) => {
-    if (wiredVideoBoxes.has(box)) return;
-    wiredVideoBoxes.add(box);
-    box.addEventListener('click', () => {
-      const url = (box as HTMLElement).dataset.video || '';
-      if (!url || box.querySelector('iframe, video')) return;
-
-      // Bunny Stream embeds (iframe/player.mediadelivery.net) play in their iframe.
-      if (/(?:iframe|player)\.mediadelivery\.net\//i.test(url)) {
-        const sep = url.includes('?') ? '&' : '?';
-        box.innerHTML = `<iframe src="${esc(url)}${sep}autoplay=true" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>`;
-        (box as HTMLElement).style.cursor = 'default';
-        return;
-      }
-
-      // Direct video files (self-hosted MP4/WebM) play natively — no YouTube,
-      // no age gate. Anything else goes through the YouTube embed as before.
-      if (/\.(mp4|webm|mov)(\?|#|$)/i.test(url)) {
-        box.innerHTML = `<video controls autoplay playsinline style="position:absolute;inset:0;width:100%;height:100%;background:#000" src="${esc(url)}"></video>`;
-        (box as HTMLElement).style.cursor = 'default';
-        return;
-      }
-
-      const id = youTubeId(url);
-      if (!id) return;
-      box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>`;
-      (box as HTMLElement).style.cursor = 'default';
-    });
-  });
+/**
+ * Rewrite every page already built in the newly chosen language, keeping what
+ * the player typed and the agents on screen.
+ */
+export function relocalize(deps: FlowDeps): void {
+  const { shadow } = deps;
+  if (shadow.querySelector('#screenDepAsk .top')) renderDepAskScreen(deps, { keepAmount: true });
+  if (shadow.querySelector('#screenAmount .top')) renderAmountScreen(deps, { keepAmount: true });
+  if (lastResults && shadow.querySelector('#screenResults .top')) paintResults(deps, ...lastResults);
 }

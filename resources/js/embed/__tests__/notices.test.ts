@@ -60,7 +60,7 @@ beforeEach(() => {
   shadow.innerHTML = `
     <div id="screenHome" class="screen active"><div id="noticeWrap" data-player-notices></div><div id="howtoWrap"></div></div>
     <div id="screenDepAsk" class="screen"></div>
-    <div id="screenDeposit" class="screen"><div class="backrow"></div><div id="noticeWrapDep" data-player-notices></div><div id="depHowtoWrap"></div></div>
+    <div id="screenDeposit" class="screen"><div id="depTop"></div><div id="noticeWrapDep" data-player-notices></div></div>
     <div id="screenAmount" class="screen"></div>
     <div id="screenResults" class="screen"></div>`;
   data = response();
@@ -84,34 +84,35 @@ describe('player notices on direct payment screens', () => {
     ['deposit questionnaire', 'screenDepAsk', () => renderDepAskScreen(deps)],
     ['withdrawal form', 'screenAmount', () => renderAmountScreen(deps)],
     ['withdrawal results', 'screenResults', () => renderResultsScreen(deps, 500)],
-  ] as const)('places an inline board above the existing video on %s', (_name, id, render) => {
+  ] as const)('keeps the video at the very top and places an inline board under it on %s', (_name, id, render) => {
     render();
     const screen = shadow.getElementById(id)!;
     const board = screen.querySelector('.player-notice-board')!;
-    const video = Array.from(screen.children).find((child) => child.classList.contains('videobox'))!;
+    const video = screen.querySelector('.top .videobox')!;
     expect(board).toHaveTextContent(notice.body);
     expect(video).not.toBeNull();
-    expect(board.compareDocumentPosition(video) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.firstElementChild).toHaveClass('backrow');
+    expect(video.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.firstElementChild).toHaveClass('top');
+    expect(video.previousElementSibling).toHaveClass('row');
     expect(screen.querySelector('[role="dialog"], .modal-backdrop')).toBeNull();
     expect(deps.trackClick).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('also shows the board above the home videos and deposit agent-list video', () => {
+  it('also shows the board on Home and on the deposit agent list', () => {
     renderHomeExtras(deps);
     const home = shadow.getElementById('noticeWrap')!;
     const deposit = shadow.getElementById('noticeWrapDep')!;
     expect(home).toHaveTextContent(notice.body);
     expect(deposit).toHaveTextContent(notice.body);
-    expect(deposit.nextElementSibling?.id).toBe('depHowtoWrap');
   });
 
-  it('shows the board directly above the existing form when no video is configured', () => {
+  it('shows no video box when no video is configured', () => {
     data.settings.withdrawal_howto_video_url = '';
     renderAmountScreen(deps);
-    const container = shadow.querySelector('#screenAmount [data-player-notices]')!;
-    expect(container.nextElementSibling).toHaveClass('payout');
+    const screen = shadow.getElementById('screenAmount')!;
+    expect(screen.querySelector('.videobox')).toBeNull();
+    expect(screen.querySelector('.player-notice-board')).toHaveTextContent(notice.body);
     expect(shadow.getElementById('ownAgentBtn')).toHaveTextContent('My own agent');
   });
 
@@ -121,7 +122,7 @@ describe('player notices on direct payment screens', () => {
     const details = shadow.querySelector<HTMLDetailsElement>('#screenAmount details')!;
     const amount = shadow.getElementById('amtInput') as HTMLInputElement;
     const playerId = shadow.getElementById('pfPlayerId') as HTMLInputElement;
-    const video = shadow.querySelector('#screenAmount > .videobox');
+    const video = shadow.querySelector('#screenAmount .top .videobox');
     expect(video).not.toBeNull();
     expect(details.open).toBe(false);
     details.querySelector('summary')!.click();
@@ -143,7 +144,7 @@ describe('player notices on direct payment screens', () => {
     expect(amount.value).toBe('500');
     expect(playerId.value).toBe('test-player');
     expect(shadow.activeElement).toBe(playerId);
-    expect(shadow.querySelector('#screenAmount > .videobox')).toBe(video);
+    expect(shadow.querySelector('#screenAmount .top .videobox')).toBe(video);
   });
 
   it('retains rich notice content while removing executable markup and unsafe action links', () => {
