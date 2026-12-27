@@ -1,6 +1,12 @@
 # Project State — Kemerbet Agents
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-27
+
+## Correct online time (2026-12-27, awaiting Kidus's review)
+
+`SessionMinutesCalculator` now replays an agent's events as one timeline, so no minute is counted twice and future minutes are never counted. Going online while already live is logged as `extended`, not as a new session. Admin disable, token regeneration and deletion end the session. Past `daily_stats` rows still hold the old values and have not been recalculated.
+
+Proposed, not approved: Kemer-colored redesign in `docs/mockups/kemer-redesign.html` (sample data). No page has been changed yet.
 
 ## Inline player notices and agent display choice (2026-12-21)
 
