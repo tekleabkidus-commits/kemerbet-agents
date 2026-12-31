@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateSettingsRequest;
 use App\Models\Setting;
+use App\Services\PublicAgentsCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,7 @@ class SettingController extends Controller
         });
 
         Cache::forget('settings.public');
-        Cache::forget('public_agents');
+        PublicAgentsCache::forget();
 
         return response()->json(['data' => $this->buildResponseData()]);
     }
