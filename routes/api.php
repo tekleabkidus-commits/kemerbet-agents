@@ -93,6 +93,9 @@ Route::prefix('public')->group(function () {
         ->middleware('throttle:public-clicks');
     Route::post('visit', [PublicAgentsController::class, 'visit'])
         ->middleware('throttle:public-visits');
+    // Limited list: a random draw from the online agents who fit.
+    Route::post('draw', [PublicAgentsController::class, 'draw'])
+        ->middleware('throttle:public-draw');
     // Pair rule: this player's own agents + login (device <-> player ID) sync.
     Route::post('pair', [PublicAgentsController::class, 'pair'])
         ->middleware('throttle:public-pair');

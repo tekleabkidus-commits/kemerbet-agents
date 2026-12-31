@@ -13,6 +13,7 @@ import { savePayout, suggestForBank, recentSaved, deletePayout } from './payouts
 import { savePlayerId, deletePlayerId, suggestPlayerIds } from './playerids';
 import { detectPlayerId } from './autodetect';
 import { FACE, bankNames, renderCard, renderEmpty } from './card';
+import { fetchDraw, isRandomList } from './draw';
 import { fetchPair, syncLogin, displayOrder } from './pairing';
 import {
   DOTS,
@@ -84,10 +85,11 @@ function isPairMode(data: PublicAgentsResponse): boolean {
   return data.settings.pair_mode_enabled === true;
 }
 
-let depPairAgents: PublicAgent[] = [];
-let depPairIds: number[] = [];
-let depPairSeq = 0;
-let resPairSeq = 0;
+// Agents the server chose for the open deposit list (pair rule or random list).
+let depAgents: PublicAgent[] = [];
+let depSeq = 0;
+let depOpening = false; // a freshly opened list is still on its way
+let resSeq = 0;
 
 /** Locked (read-only) Player ID, or the "not detected" block with a retry. */
 function pidBlockHtml(t: (typeof I18N)[Lang], detectedId: string | null, retryId: string): string {
@@ -479,13 +481,9 @@ export function renderDepAskScreen(deps: FlowDeps, opts: { keepAmount?: boolean 
   go?.addEventListener('click', () => {
     if (currentDeposit.amount > 0 && currentDeposit.playerId.trim() !== '') {
       renderDepositTop(deps);
-      if (pair) {
-        showScreen(shadow, 'deposit');
-        renderDepositPair(deps, true);
-        return;
-      }
-      savePlayerId(currentDeposit.playerId, 'deposit');
+      if (!pair) savePlayerId(currentDeposit.playerId, 'deposit');
       showScreen(shadow, 'deposit');
+      renderDepositPicks(deps, true);
     }
   });
 }
@@ -499,20 +497,25 @@ function errorHtml(t: (typeof I18N)[Lang], retryId: string): string {
   return `<div class="none"><h3>${t.pair_error}</h3><button type="button" class="retry" id="${retryId}">${t.pid_retry}</button></div>`;
 }
 
-// ---- PAIR RULE: deposit list -------------------------------------------------
+// ---- DEPOSIT LIST CHOSEN BY THE SERVER ----------------------------------------
+// Pair rule: the player's own agents. Random list: a new draw at every opening.
 
 /**
  * Fetch and paint this player's deposit agents. fresh=true when the player
- * opens the list (loading state, new random display order); fresh=false for
- * the background refresh (cards keep their places, errors keep the last list).
+ * opens the list (loading state, new agents or order); fresh=false for the
+ * background refresh (cards keep their places, errors keep the last list).
+ * Does nothing in the classic list, which render.ts paints.
  */
-export function renderDepositPair(deps: FlowDeps, fresh: boolean): void {
-  const { shadow, getData, apiBase } = deps;
+export function renderDepositPicks(deps: FlowDeps, fresh: boolean): void {
+  const { shadow, getData } = deps;
   const data = getData();
-  if (!data || !isPairMode(data)) return;
-  const t = I18N[getLang()];
-  const grid = shadow.getElementById('liveGrid');
-  if (!grid) return;
+  if (!data) return;
+  if (isPairMode(data)) renderDepositPair(deps, data, fresh);
+  else if (isRandomList(data)) loadDepositPicks(deps, fresh);
+}
+
+function renderDepositPair(deps: FlowDeps, data: PublicAgentsResponse, fresh: boolean): void {
+  const { shadow } = deps;
 
   // The ID must be the one detected from the login RIGHT NOW (never a typed
   // one — e.g. if the admin switched the pair rule on mid-session). If the
@@ -527,33 +530,59 @@ export function renderDepositPair(deps: FlowDeps, fresh: boolean): void {
     return;
   }
 
-  if (fresh) {
-    depPairAgents = [];
-    depPairIds = [];
-    grid.innerHTML = loadingHtml(t.pair_loading);
-  }
+  loadDepositPicks(deps, fresh, playerId);
+}
 
-  const seq = ++depPairSeq;
-  fetchPair(apiBase, { playerId, intent: 'deposit' })
+/** playerId is given in pair mode only; without it the list is a random draw. */
+function loadDepositPicks(deps: FlowDeps, fresh: boolean, playerId?: string): void {
+  const { shadow, apiBase, getData } = deps;
+  const t = I18N[getLang()];
+  const grid = shadow.getElementById('liveGrid');
+  if (!grid) return;
+
+  // A refresh now would draw a second list on top of the one being fetched.
+  if (!fresh && depOpening && !playerId) return;
+  if (fresh) {
+    depOpening = true;
+    depAgents = [];
+    grid.innerHTML = loadingHtml(playerId ? t.pair_loading : t.loading);
+  }
+  const shownIds = depAgents.map((a) => a.id);
+
+  const seq = ++depSeq;
+  const request = playerId
+    ? fetchPair(apiBase, { playerId, intent: 'deposit' })
+    : fetchDraw(apiBase, { intent: 'deposit', amount: currentDeposit.amount, keep: shownIds });
+  request
     .then((res) => {
-      if (seq !== depPairSeq) return;
+      if (seq !== depSeq) return;
+      depOpening = false;
       if (!res.enabled) {
         deps.onPairDisabled();
         return;
       }
-      depPairAgents = displayOrder(res.agents, fresh ? null : depPairIds);
-      depPairIds = depPairAgents.map((a) => a.id);
-      paintDepositPair(deps);
+      // A draw already comes in display order, with the shown agents first.
+      depAgents = playerId ? displayOrder(res.agents, fresh ? null : shownIds) : res.agents;
+      paintDepositPicks(deps);
     })
     .catch(() => {
-      if (seq !== depPairSeq) return;
-      if (!fresh && depPairAgents.length > 0) return; // keep the last good list
+      if (seq !== depSeq) return;
+      depOpening = false;
+      if (!fresh && depAgents.length > 0) return; // keep the last good list
+      if (!playerId) {
+        // The short list that came with the page still lets them deposit.
+        depAgents = (getData()?.agents ?? []).filter((a) => a.status === 'live');
+        if (depAgents.length > 0) {
+          paintDepositPicks(deps);
+          return;
+        }
+      }
       grid.innerHTML = errorHtml(t, 'depPairRetry');
-      shadow.getElementById('depPairRetry')?.addEventListener('click', () => renderDepositPair(deps, true));
+      shadow.getElementById('depPairRetry')?.addEventListener('click', () => renderDepositPicks(deps, true));
     });
 }
 
-function paintDepositPair(deps: FlowDeps): void {
+function paintDepositPicks(deps: FlowDeps): void {
   const data = deps.getData();
   if (!data) return;
   const lang = getLang();
@@ -561,7 +590,7 @@ function paintDepositPair(deps: FlowDeps): void {
   const grid = deps.shadow.getElementById('liveGrid');
   if (!grid) return;
 
-  if (depPairAgents.length === 0) {
+  if (depAgents.length === 0) {
     grid.innerHTML = renderEmpty(t.no_agents_title, t.pair_none_desc);
     return;
   }
@@ -569,20 +598,20 @@ function paintDepositPair(deps: FlowDeps): void {
   // Same cards as the classic list (live only). The click handler in main.ts
   // swaps in the questionnaire message (amount + player ID) on tap.
   const prefill = getDepositMessage(data) || data.settings.chat_prefilled_message || '';
-  grid.innerHTML = depPairAgents.map((a) => renderCard(a, prefill, lang)).join('');
+  grid.innerHTML = depAgents.map((a) => renderCard(a, prefill, lang)).join('');
 }
 
 /**
  * Called on every background poll (refetch=true) and on language change
- * (refetch=false) — keeps an open pair-mode deposit list up to date.
+ * (refetch=false) — keeps an open deposit list chosen by the server up to date.
  */
-export function refreshPairScreens(deps: FlowDeps, refetch: boolean): void {
+export function refreshPicks(deps: FlowDeps, refetch: boolean): void {
   const data = deps.getData();
-  if (!data || !isPairMode(data)) return;
+  if (!data || !(isPairMode(data) || isRandomList(data))) return;
   const active = deps.shadow.querySelector('.screen.active');
   if (active?.id !== 'screenDeposit') return;
-  if (refetch) renderDepositPair(deps, false);
-  else paintDepositPair(deps);
+  if (refetch) renderDepositPicks(deps, false);
+  else if (!depOpening) paintDepositPicks(deps);
 }
 
 export function renderAmountScreen(deps: FlowDeps, opts: { keepAmount?: boolean } = {}): void {
@@ -842,7 +871,7 @@ export function renderResultsScreen(deps: FlowDeps, amount: number): void {
       showScreen(deps.shadow, 'amount');
       return;
     }
-    const seq = ++resPairSeq;
+    const seq = ++resSeq;
     paintResults(deps, amount, [], false, 'loading');
     fetchPair(deps.apiBase, {
       playerId: currentWPlayerId.trim(),
@@ -851,7 +880,7 @@ export function renderResultsScreen(deps: FlowDeps, amount: number): void {
       bank: currentPayout.bank || undefined,
     })
       .then((res) => {
-        if (seq !== resPairSeq) return;
+        if (seq !== resSeq) return;
         if (!res.enabled) {
           deps.onPairDisabled();
           return;
@@ -860,12 +889,38 @@ export function renderResultsScreen(deps: FlowDeps, amount: number): void {
         paintResults(deps, amount, list, res.partial || list.length === 0);
       })
       .catch(() => {
-        if (seq !== resPairSeq) return;
+        if (seq !== resSeq) return;
         paintResults(deps, amount, [], false, 'error');
       });
     return;
   }
 
+  // RANDOM LIST: the server draws from every online agent who can pay this
+  // amount to the chosen bank, not only from the short list on this phone.
+  if (isRandomList(data)) {
+    const seq = ++resSeq;
+    paintResults(deps, amount, [], false, 'loading');
+    fetchDraw(deps.apiBase, { intent: 'withdrawal', amount, bank: currentPayout.bank || undefined })
+      .then((res) => {
+        if (seq !== resSeq) return;
+        if (!res.enabled) {
+          deps.onPairDisabled();
+          renderResultsFromPage(deps, data, amount);
+          return;
+        }
+        paintResults(deps, amount, res.agents, res.partial || res.agents.length === 0);
+      })
+      .catch(() => {
+        if (seq === resSeq) renderResultsFromPage(deps, data, amount);
+      });
+    return;
+  }
+
+  renderResultsFromPage(deps, data, amount);
+}
+
+/** Withdrawal agents picked on the phone from the list the page already has. */
+function renderResultsFromPage(deps: FlowDeps, data: PublicAgentsResponse, amount: number): void {
   // Only LIVE, withdrawal-capable agents whose WITHDRAWAL banks include the
   // player's chosen bank. Matching is case- and space-insensitive so a
   // settings-list name like "Telebirr" still matches the catalog's "TeleBirr".

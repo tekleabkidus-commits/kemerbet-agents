@@ -108,7 +108,7 @@ export function AgentListTab({ form, update }: TabProps) {
                 />
                 <ToggleRow
                     title="Show each player only some of the agents"
-                    desc="Each player gets their own short list instead of every online agent."
+                    desc="A new random list each time a player opens it, only with agents who can serve them. Ranks and pins don't change who is picked."
                     value={form.normal_list_limit_enabled}
                     onChange={(v) => update('normal_list_limit_enabled', v)}
                 />

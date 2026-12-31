@@ -54,6 +54,8 @@ class NotificationRuleEngine
             ->where('live_until', '<', $now)
             ->get();
 
+        $expired = false;
+
         foreach ($agents as $agent) {
             $lastOnlineEvent = $agent->statusEvents()
                 ->whereIn('event_type', [
@@ -81,7 +83,13 @@ class NotificationRuleEngine
                     'event_type' => StatusEvent::EVENT_SESSION_EXPIRED,
                     'created_at' => $agent->live_until,
                 ]);
+                $expired = true;
             }
+        }
+
+        if ($expired) {
+            // They now belong in the player page's "recently offline" list.
+            PublicAgentsCache::forget();
         }
     }
 

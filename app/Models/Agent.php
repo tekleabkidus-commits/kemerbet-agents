@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PublicAgentsCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,6 +35,17 @@ class Agent extends Model
         'rank_override_level',
         'rank_override_expires_at',
     ];
+
+    /** Any change to an agent shows up on the player page at once. */
+    protected static function booted(): void
+    {
+        static::saved(function (Agent $agent) {
+            if ($agent->wasRecentlyCreated || $agent->wasChanged()) {
+                PublicAgentsCache::forgetAfterCommit();
+            }
+        });
+        static::deleted(fn () => PublicAgentsCache::forgetAfterCommit());
+    }
 
     protected function casts(): array
     {

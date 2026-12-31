@@ -407,3 +407,95 @@ describe('language and settings', () => {
     expect($('#recentsGrid')).not.toHaveTextContent('71');
   });
 });
+
+describe('background refresh', () => {
+  const asks = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/api/public/agents?')).length;
+
+  it('asks for the agent list every 30 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await open(response());
+      expect(asks()).toBe(1);
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(asks()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(asks()).toBe(2);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(asks()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('previous agents', () => {
+  const listUrl = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((u) => u.includes('/api/public/agents?')).at(-1);
+
+  it('sends no ids for a player without previous agents', async () => {
+    await open(response());
+    expect(listUrl()).not.toContain('recent=');
+  });
+
+  it('sends the remembered ids, newest first, and shows the agent although it is not in the list', async () => {
+    localStorage.setItem('kemerbet_recent_agents', JSON.stringify([
+      { agent_id: 7, intent: 'deposit', ts: 100 },
+      { agent_id: 42, intent: 'deposit', ts: 200 },
+      { agent_id: '9&x=1', intent: 'deposit', ts: 300 },
+    ]));
+    const d = response();
+    d.directory.push({ id: 42, display_number: 9, telegram_username: 'my_agent', online: false, accepts_withdrawals: false, withdrawal_max: null, has_withdrawal_id: false });
+    await open(d);
+
+    expect(new URL(listUrl()!).searchParams.get('recent')).toBe('42,7');
+    expect($('#recentsWrap').style.display).toBe('');
+    tap('[data-recent-contact][data-agent-id="42"]');
+    expect(vi.mocked(window.open).mock.calls[0][0]).toBe('https://telegram.me/my_agent');
+  });
+
+  it('shows the last 5 only, newest first, even if the server allows more', async () => {
+    localStorage.setItem('kemerbet_recent_agents', JSON.stringify(
+      [11, 12, 13, 14, 15, 16, 17].map((id) => ({ agent_id: id, intent: 'deposit', ts: id })),
+    ));
+    const d = response({ recents_count: 10 });
+    d.directory = [11, 12, 13, 14, 15, 16, 17].map((id) => ({
+      id, display_number: id, telegram_username: `agent_${id}`, online: true, accepts_withdrawals: false, withdrawal_max: null, has_withdrawal_id: false,
+    }));
+    await open(d);
+
+    const shown = Array.from(shadow.querySelectorAll('[data-recent-contact]')).map((b) => b.getAttribute('data-agent-id'));
+    expect(shown).toEqual(['17', '16', '15', '14', '13']);
+  });
+
+  const history = () => JSON.parse(localStorage.getItem('kemerbet_recent_agents') ?? '[]').map((e: { agent_id: number; intent: string }) => [e.agent_id, e.intent]);
+
+  it('leaves the history as it is when the player only contacts an agent', async () => {
+    localStorage.setItem('kemerbet_recent_agents', JSON.stringify([
+      { agent_id: 2, intent: 'deposit', ts: 200 },
+      { agent_id: 1, intent: 'withdrawal', ts: 100 },
+    ]));
+    await open(response());
+    tap('[data-recent-contact][data-agent-id="1"]');
+
+    expect(history()).toEqual([[2, 'deposit'], [1, 'withdrawal']]);
+    expect(clicks.map((c) => c.body.intent)).toEqual(['contact']); // still counted in reports
+  });
+
+  it('puts a new withdrawal first, so the oldest of the 5 drops off', async () => {
+    localStorage.setItem('kemerbet_recent_agents', JSON.stringify(
+      [15, 14, 13, 12, 11].map((id) => ({ agent_id: id, intent: 'contact', ts: id })),
+    ));
+    const d = response();
+    d.directory.push(...[11, 12, 13, 14, 15].map((id) => ({
+      id, display_number: id, telegram_username: `agent_${id}`, online: true, accepts_withdrawals: false, withdrawal_max: null, has_withdrawal_id: false,
+    })));
+    await open(d);
+    const shown = () => Array.from(shadow.querySelectorAll('[data-recent-contact]')).map((b) => b.getAttribute('data-agent-id'));
+    expect(shown()).toEqual(['15', '14', '13', '12', '11']); // older saved contacts stay
+
+    toResults('5000');
+    tap('#screenResults [data-agent-id="1"]');
+    expect(history()[0]).toEqual([1, 'withdrawal']);
+    await open(d);
+    expect(shown()).toEqual(['1', '15', '14', '13', '12']);
+  });
+});

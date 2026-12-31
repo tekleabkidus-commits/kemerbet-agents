@@ -12,6 +12,7 @@ use App\Models\VisitEvent;
 use App\Services\AgentPairingService;
 use App\Services\AgentRankSampler;
 use App\Services\PublicAgentsCache;
+use App\Services\RandomAgentDraw;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -20,9 +21,13 @@ use Random\Randomizer;
 
 class PublicAgentsController extends Controller
 {
+    /** Kidus's rule: a player sees at most the last 5 agents they contacted. */
+    public const MAX_RECENTS = 5;
+
     public function index(Request $request): JsonResponse
     {
         $data = PublicAgentsCache::remember(fn () => $this->buildPayload());
+        unset($data['next_expiry']);
 
         // Pair rule: the full list is never sent. But widgets from BEFORE the
         // pair rule (still saved in some phones' browser cache) only know how
@@ -92,8 +97,12 @@ class PublicAgentsController extends Controller
             $data['agents_available'] = $selected->isNotEmpty();
             if ($limited) {
                 // Do not expose every other agent through the directory when
-                // the listing is deliberately limited.
-                $ids = $selected->pluck('id')->all();
+                // the listing is deliberately limited: only this player's list
+                // and the agents their own phone remembers contacting.
+                $ids = array_merge(
+                    $selected->pluck('id')->all(),
+                    $this->previousAgentIds($request, $data),
+                );
                 $data['directory'] = collect($data['directory'] ?? [])
                     ->filter(fn (array $row) => in_array($row['id'], $ids, true))
                     ->values()->all();
@@ -101,6 +110,30 @@ class PublicAgentsController extends Controller
         }
 
         return response()->json($data);
+    }
+
+    /**
+     * The player's own previous agents, as remembered by their phone and sent
+     * as ?recent=12,7 (newest first). Never more than the page can show, so
+     * this can't be used to read the whole roster in one go.
+     *
+     * @return list<int>
+     */
+    private function previousAgentIds(Request $request, array $data): array
+    {
+        $recent = $request->query('recent', '');
+
+        if (! ($data['settings']['recents_enabled'] ?? false)
+            || ! is_string($recent)
+            || ! preg_match('/^\d{1,9}(,\d{1,9}){0,19}$/', $recent)) {
+            return [];
+        }
+
+        // Skip agents that no longer exist before counting, like the page does.
+        $known = array_column($data['directory'] ?? [], 'id');
+        $ids = array_values(array_unique(array_intersect(array_map('intval', explode(',', $recent)), $known)));
+
+        return array_slice($ids, 0, $data['settings']['recents_count']);
     }
 
     /**
@@ -236,6 +269,9 @@ class PublicAgentsController extends Controller
 
         return [
             'cached_at' => $now->toIso8601String(),
+            // Server-side only (removed in index() before sending): when the
+            // first online agent's time runs out, this list is out of date.
+            'next_expiry' => $live->min(fn (Agent $a) => $a->live_until->getTimestamp()),
             // Pair mode hides the roster: no list, no directory, no count —
             // only whether anyone is online at all.
             'live_count' => $pairMode ? 0 : $live->count(),
@@ -296,13 +332,63 @@ class PublicAgentsController extends Controller
                     ?? 'Hi dear agent, to your Withdrawal ID {withdrawal_id} I want to withdraw — I will share the amount and my withdrawal code shortly.',
                 // No "recent agents" section in pair mode.
                 'recents_enabled' => ! $pairMode && filter_var($settings['recents_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
-                'recents_count' => (int) ($settings['recents_count'] ?? 5),
+                'recents_count' => max(1, min(self::MAX_RECENTS, (int) ($settings['recents_count'] ?? self::MAX_RECENTS))),
                 'pair_mode_enabled' => $pairMode,
                 'pair_size' => $pairSize,
                 'normal_list_limit_enabled' => $normalLimit,
                 'normal_list_limit' => max(1, min(30, (int) ($settings['normal_list_limit'] ?? 10))),
             ],
         ];
+    }
+
+    /**
+     * Limited list: a random draw from every online agent who fits this deposit
+     * or withdrawal. See RandomAgentDraw for the rules. index() still sends its
+     * own short list, for widgets saved on a phone before this existed and as
+     * a fallback when this request fails.
+     */
+    public function draw(Request $request, RandomAgentDraw $draw): JsonResponse
+    {
+        $input = $request->validate([
+            'device_id' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{16,64}$/'],
+            'intent' => ['required', 'string', 'in:deposit,withdrawal'],
+            'amount' => ['nullable', 'numeric', 'min:0', 'max:100000000', 'required_if:intent,withdrawal'],
+            'bank' => ['nullable', 'string', 'max:100'],
+            'seen' => ['sometimes', 'array', 'max:2000'],
+            'seen.*' => ['integer'],
+            'last' => ['sometimes', 'array', 'max:30'],
+            'last.*' => ['integer'],
+            'since' => ['nullable', 'integer'],
+            'keep' => ['sometimes', 'array', 'max:30'],
+            'keep.*' => ['integer'],
+        ]);
+
+        $data = PublicAgentsCache::remember(fn () => $this->buildPayload());
+
+        // Off when the admin shows everyone, and in pair mode.
+        if (! $data['settings']['normal_list_limit_enabled']) {
+            return response()->json(['enabled' => false, 'agents' => [], 'partial' => false]);
+        }
+
+        $ids = fn (string $key) => array_values(array_unique(array_map('intval', $input[$key] ?? [])));
+        $result = $draw->draw(
+            array_values(array_filter($data['agents'], fn (array $a) => $a['status'] === 'live')),
+            $data['settings']['normal_list_limit'],
+            $input['intent'],
+            isset($input['amount']) ? (float) $input['amount'] : null,
+            $input['bank'] ?? null,
+            ['seen' => $ids('seen'), 'last' => $ids('last'), 'since' => (int) ($input['since'] ?? 0)],
+            $ids('keep'),
+            $data['settings']['withdrawal_no_match_behavior'] === 'closest',
+        );
+
+        return response()->json([
+            'enabled' => true,
+            // Players never see agent numbers, ranks or pins.
+            'agents' => array_map(fn (array $a) => Arr::except($a, ['display_number', 'is_pinned']), $result['agents']),
+            'partial' => $result['partial'],
+            'memory' => $result['memory'],
+        ]);
     }
 
     /**

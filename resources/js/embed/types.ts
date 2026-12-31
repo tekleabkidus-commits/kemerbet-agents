@@ -76,6 +76,8 @@ export interface PublicAgentsResponse {
     // Pair rule: each player only sees their own agents (fetched from
     // /api/public/pair), and the player ID must be auto-detected.
     pair_mode_enabled?: boolean;
+    // Each player only gets a few agents, drawn at random by the server.
+    normal_list_limit_enabled?: boolean;
     pair_size?: number;
   };
 }

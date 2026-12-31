@@ -29,7 +29,16 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('public-api', function (Request $request) {
-            return Limit::perMinute(30)->by($request->ip());
+            // Many players share one phone-network address, so each viewer has
+            // their own limit, under a generous ceiling per address. The page
+            // asks twice a minute, plus once each time it is reopened.
+            $viewer = $request->query('viewer_id', '');
+            $viewer = is_string($viewer) ? substr($viewer, 0, 64) : '';
+
+            return [
+                Limit::perMinute(60)->by('agents-viewer|'.$request->ip().'|'.$viewer),
+                Limit::perMinute(240)->by('agents-ip|'.$request->ip()),
+            ];
         });
 
         RateLimiter::for('public-clicks', function (Request $request) {
@@ -38,6 +47,17 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('public-visits', function (Request $request) {
             return Limit::perMinute(60)->by($request->ip());
+        });
+
+        // The random list: opened by the player, then checked twice a minute.
+        RateLimiter::for('public-draw', function (Request $request) {
+            $device = $request->input('device_id');
+            $device = is_string($device) ? substr($device, 0, 64) : '';
+
+            return [
+                Limit::perMinute(30)->by('draw-dev|'.$request->ip().'|'.$device),
+                Limit::perMinute(240)->by('draw-ip|'.$request->ip()),
+            ];
         });
 
         // Pair endpoints: per device (so players sharing a carrier IP don't

@@ -2,11 +2,45 @@
 
 **Last updated:** 2026-12-31
 
+## Random list of agents (2026-12-31, on branch `claude/random-ten`, not live)
+
+Kidus asked for a plain random list for now: only agents who fit are in the draw, everyone who fits has the same chance, 10 are listed in random order, and a player doesn't keep getting the same ones. Scores and limits per agent are not built; Kidus has an idea to discuss first.
+
+- Works when Settings > Agent list > "Show each player only some of the agents" is on. "Agents per player" sets the number (10). With it off, players see every online agent, as before.
+- `POST /api/public/draw` (`RandomAgentDraw`) draws from the shared cached list at every opening. Deposit: online with a deposit bank (the page doesn't ask for a bank). Withdrawal: online, pays to the player's bank, and `withdrawal_max` covers the amount. Before, a withdrawal only searched the player's own short list.
+- **No repeats:** the phone keeps who it was shown (`kemerbet_shown_agents`, deposit and withdrawal apart) and sends it with the next draw. Agents not shown yet come first. A round ends when everyone who fits had a turn, or after 24 hours, and the next list never repeats the last one while enough others fit. Without the 24 hours, agents who are rarely online got up to 1.7 times their even share in a test.
+- The 30-second refresh keeps the cards in place, and fills the place of an agent who went offline at the end of the list.
+- Ranks and pins have no effect on this list. `RandomAgentDraw::PINNED_PLACES = 2` gives pinned agents two places at the top again.
+- `GET /api/public/agents` still sends its own short list (old picking rules), for widgets saved on phones before this and as a fallback when a draw fails. Pair mode, the full list and the history of 5 are unchanged.
+
+**Tests:** `tests/Feature/Public/RandomListTest.php`, `resources/js/embed/__tests__/random-list.test.ts`.
+
+## Previous agents with a limited list (2026-12-31, on branch `claude/previous-agents`, not live)
+
+With the "limit how many agents a player sees" setting on, a player's previous agent disappeared unless it was one of the agents picked for them (since 2026-10-27).
+
+- The page now sends the ids its phone remembers (`&recent=12,7`), and the server adds those agents, online or offline, to `directory`. It returns the last 5 contacted at most (`recents_count`, now capped at 5 on the server, in the page and in the settings API, whatever is saved), never disabled or deleted ones, and ignores anything malformed.
+- Only deposits and withdrawals change the history. The Contact button used to overwrite the agent's saved intent and move them to the front.
+- Which agents are picked for a player, the full list and pair mode are unchanged. Older saved widgets send no ids and get what they got before.
+
+**Tests:** `tests/Feature/Public/PreviousAgentsTest.php`, "previous agents" in `player-pages.test.ts`.
+
+## Faster agent list on the player page (2026-12-31, on branch `claude/faster-agent-list`, not live)
+
+Kidus asked that players see an agent go online or offline sooner. It took up to 2 minutes: the page asked once a minute, and the shared list could itself be a minute old.
+
+- The shared list is dropped as soon as an agent changes (`Agent::booted()`, after the transaction commits), and it ends by itself when the first online agent's time runs out. A list built while an agent was changing is not kept.
+- The player page asks every 30 seconds (`POLL_MS` in `resources/js/embed/main.ts`).
+- The request limit is now 60 a minute per viewer and 240 per address. It was 30 per address, which players on the same phone network shared.
+- Code that changes agents without the model (`Agent::where()->update()`, bank `sync()`) must call `PublicAgentsCache::forget()` itself.
+
+**Tests:** `tests/Feature/Public/FasterAgentListTest.php`, "background refresh" in `player-pages.test.ts`.
+
 ## Smaller cache for the player page (2026-12-31, merged to main)
 
 Since 2026-10-27 the shared `public_agents` cache held every online agent as a full model with all its payment methods, and it was read on every player page load. In December that moved about 31 TB and kept the cache on the 50 GB size.
 
-- `App\Services\PublicAgentsCache` now owns that cache (key `public_agents:v2`, 60 seconds, compressed). It holds plain arrays only. **Never put models in it.** Clear it with `PublicAgentsCache::forget()`.
+- `App\Services\PublicAgentsCache` now owns that cache (key `public_agents:v3`, 60 seconds at most, compressed). It holds plain arrays only. **Never put models in it.** Clear it with `PublicAgentsCache::forget()`.
 - What players receive is unchanged: same agents, order, limits, pins and ranks.
 
 **Tests:** `tests/Feature/Public/NormalListLimitTest.php`.

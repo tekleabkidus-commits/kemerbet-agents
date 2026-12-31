@@ -1,7 +1,7 @@
 import { STYLES } from './styles';
 import { I18N, getLang, setLang } from './i18n';
 import { renderPage } from './render';
-import { recordRecent } from './recents';
+import { recentAgentIds, recordRecent } from './recents';
 import { buildTelegramUrl } from './withdrawal';
 import {
   showScreen,
@@ -12,7 +12,7 @@ import {
   handleRecentMain,
   handleRecentContact,
   loadingHtml,
-  refreshPairScreens,
+  refreshPicks,
   relocalize,
   detectedPlayerId,
   type FlowDeps,
@@ -20,6 +20,9 @@ import {
 import { getDeviceId, syncLogin } from './pairing';
 import { icon, topHtml } from './ui';
 import type { Lang, PublicAgentsResponse } from './types';
+
+// How often an open page asks for the agent list again.
+const POLL_MS = 30_000;
 
 function getApiBase(container: HTMLElement): string {
   const explicit = container.dataset.api;
@@ -95,7 +98,9 @@ function init(): void {
     apiBase,
     getData: () => lastApiData,
     trackClick: (agentId, intent, opts) => {
-      recordRecent(agentId, intent);
+      // The history holds deposits and withdrawals only. Contact just opens a
+      // chat with an agent already in it, so it changes nothing there.
+      if (intent !== 'contact') recordRecent(agentId, intent);
       fetch(`${apiBase}/api/public/agents/${agentId}/click`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -128,7 +133,10 @@ function init(): void {
   // --- Fetch + render ---
   async function fetchAndRender(): Promise<void> {
     try {
-      const res = await fetch(`${apiBase}/api/public/agents?viewer_id=${encodeURIComponent(getDeviceId())}`);
+      const recent = recentAgentIds().join(',');
+      const res = await fetch(
+        `${apiBase}/api/public/agents?viewer_id=${encodeURIComponent(getDeviceId())}${recent ? `&recent=${recent}` : ''}`,
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: PublicAgentsResponse = await res.json();
       lastApiData = data;
@@ -141,14 +149,15 @@ function init(): void {
       }
       if (data.settings.pair_mode_enabled) {
         // Pair rule: a detected login links this device to the player ID on
-        // the server (once per device + ID), and an open deposit list is
-        // refreshed so it only ever shows online agents.
+        // the server (once per device + ID).
         const pid = detectedPlayerId(data);
         if (pid) syncLogin(apiBase, pid);
-        refreshPairScreens(flowDeps, true);
       }
+      // An open deposit list chosen by the server is checked again, so it only
+      // ever shows online agents.
+      refreshPicks(flowDeps, true);
     } catch {
-      console.warn('[kemerbet-agents] fetch failed, retrying in 60s');
+      console.warn('[kemerbet-agents] fetch failed, retrying in 30s');
     }
   }
 
@@ -164,7 +173,7 @@ function init(): void {
       } else {
         pollTimer = null;
       }
-    }, 60_000);
+    }, POLL_MS);
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -311,7 +320,7 @@ function init(): void {
     if (lastApiData) {
       renderPage(lastApiData, shadow);
       renderHomeExtras(flowDeps);
-      refreshPairScreens(flowDeps, false);
+      refreshPicks(flowDeps, false);
       relocalize(flowDeps);
     }
   });
