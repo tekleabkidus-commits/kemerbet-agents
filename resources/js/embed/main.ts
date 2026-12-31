@@ -21,6 +21,9 @@ import { getDeviceId, syncLogin } from './pairing';
 import { icon, topHtml } from './ui';
 import type { Lang, PublicAgentsResponse } from './types';
 
+// How often an open page asks for the agent list again.
+const POLL_MS = 30_000;
+
 function getApiBase(container: HTMLElement): string {
   const explicit = container.dataset.api;
   if (explicit) return explicit;
@@ -148,7 +151,7 @@ function init(): void {
         refreshPairScreens(flowDeps, true);
       }
     } catch {
-      console.warn('[kemerbet-agents] fetch failed, retrying in 60s');
+      console.warn('[kemerbet-agents] fetch failed, retrying in 30s');
     }
   }
 
@@ -164,7 +167,7 @@ function init(): void {
       } else {
         pollTimer = null;
       }
-    }, 60_000);
+    }, POLL_MS);
   }
 
   document.addEventListener('visibilitychange', () => {

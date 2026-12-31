@@ -407,3 +407,23 @@ describe('language and settings', () => {
     expect($('#recentsGrid')).not.toHaveTextContent('71');
   });
 });
+
+describe('background refresh', () => {
+  const asks = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/api/public/agents?')).length;
+
+  it('asks for the agent list every 30 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await open(response());
+      expect(asks()).toBe(1);
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(asks()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(asks()).toBe(2);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(asks()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -2,11 +2,22 @@
 
 **Last updated:** 2026-12-31
 
+## Faster agent list on the player page (2026-12-31, on branch `claude/faster-agent-list`, not live)
+
+Kidus asked that players see an agent go online or offline sooner. It took up to 2 minutes: the page asked once a minute, and the shared list could itself be a minute old.
+
+- The shared list is dropped as soon as an agent changes (`Agent::booted()`, after the transaction commits), and it ends by itself when the first online agent's time runs out. A list built while an agent was changing is not kept.
+- The player page asks every 30 seconds (`POLL_MS` in `resources/js/embed/main.ts`).
+- The request limit is now 60 a minute per viewer and 240 per address. It was 30 per address, which players on the same phone network shared.
+- Code that changes agents without the model (`Agent::where()->update()`, bank `sync()`) must call `PublicAgentsCache::forget()` itself.
+
+**Tests:** `tests/Feature/Public/FasterAgentListTest.php`, "background refresh" in `player-pages.test.ts`.
+
 ## Smaller cache for the player page (2026-12-31, merged to main)
 
 Since 2026-10-27 the shared `public_agents` cache held every online agent as a full model with all its payment methods, and it was read on every player page load. In December that moved about 31 TB and kept the cache on the 50 GB size.
 
-- `App\Services\PublicAgentsCache` now owns that cache (key `public_agents:v2`, 60 seconds, compressed). It holds plain arrays only. **Never put models in it.** Clear it with `PublicAgentsCache::forget()`.
+- `App\Services\PublicAgentsCache` now owns that cache (key `public_agents:v3`, 60 seconds at most, compressed). It holds plain arrays only. **Never put models in it.** Clear it with `PublicAgentsCache::forget()`.
 - What players receive is unchanged: same agents, order, limits, pins and ranks.
 
 **Tests:** `tests/Feature/Public/NormalListLimitTest.php`.

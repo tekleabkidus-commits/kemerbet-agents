@@ -23,6 +23,7 @@ class PublicAgentsController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = PublicAgentsCache::remember(fn () => $this->buildPayload());
+        unset($data['next_expiry']);
 
         // Pair rule: the full list is never sent. But widgets from BEFORE the
         // pair rule (still saved in some phones' browser cache) only know how
@@ -236,6 +237,9 @@ class PublicAgentsController extends Controller
 
         return [
             'cached_at' => $now->toIso8601String(),
+            // Server-side only (removed in index() before sending): when the
+            // first online agent's time runs out, this list is out of date.
+            'next_expiry' => $live->min(fn (Agent $a) => $a->live_until->getTimestamp()),
             // Pair mode hides the roster: no list, no directory, no count —
             // only whether anyone is online at all.
             'live_count' => $pairMode ? 0 : $live->count(),

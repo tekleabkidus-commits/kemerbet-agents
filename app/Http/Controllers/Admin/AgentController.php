@@ -10,6 +10,7 @@ use App\Models\Agent;
 use App\Models\ClickEvent;
 use App\Models\DailyStat;
 use App\Models\StatusEvent;
+use App\Services\PublicAgentsCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -162,6 +163,9 @@ class AgentController extends Controller
         if (isset($validated['withdrawal_method_ids'])) {
             $agent->withdrawalMethods()->sync($validated['withdrawal_method_ids']);
         }
+
+        // The banks are saved after the agent itself.
+        PublicAgentsCache::forget();
 
         return $this->respondWithDetail($agent->fresh());
     }
