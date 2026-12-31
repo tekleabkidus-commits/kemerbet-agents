@@ -6,7 +6,8 @@
 
 With the "limit how many agents a player sees" setting on, a player's previous agent disappeared unless it was one of the agents picked for them (since 2026-10-27).
 
-- The page now sends the ids its phone remembers (`&recent=12,7`), and the server adds those agents, online or offline, to `directory`. It returns `recents_count` of them at most (10 is the highest setting), never disabled or deleted ones, and ignores anything malformed.
+- The page now sends the ids its phone remembers (`&recent=12,7`), and the server adds those agents, online or offline, to `directory`. It returns the last 5 contacted at most (`recents_count`, now capped at 5 on the server, in the page and in the settings API, whatever is saved), never disabled or deleted ones, and ignores anything malformed.
+- Only deposits and withdrawals change the history. The Contact button used to overwrite the agent's saved intent and move them to the front.
 - Which agents are picked for a player, the full list and pair mode are unchanged. Older saved widgets send no ids and get what they got before.
 
 **Tests:** `tests/Feature/Public/PreviousAgentsTest.php`, "previous agents" in `player-pages.test.ts`.

@@ -98,7 +98,9 @@ function init(): void {
     apiBase,
     getData: () => lastApiData,
     trackClick: (agentId, intent, opts) => {
-      recordRecent(agentId, intent);
+      // The history holds deposits and withdrawals only. Contact just opens a
+      // chat with an agent already in it, so it changes nothing there.
+      if (intent !== 'contact') recordRecent(agentId, intent);
       fetch(`${apiBase}/api/public/agents/${agentId}/click`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

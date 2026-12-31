@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Controllers\Public\PublicAgentsController;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateSettingsRequest extends FormRequest
@@ -101,7 +102,7 @@ class UpdateSettingsRequest extends FormRequest
             'player_id_storage_key' => ['sometimes', 'nullable', 'string', 'max:120'],
             'player_id_dom_selector' => ['sometimes', 'nullable', 'string', 'max:300'],
             'recents_enabled' => ['sometimes', 'boolean'],
-            'recents_count' => ['sometimes', 'integer', 'min:1', 'max:10'],
+            'recents_count' => ['sometimes', 'integer', 'min:1', 'max:'.PublicAgentsController::MAX_RECENTS],
             'pair_mode_enabled' => ['sometimes', 'boolean'],
             'pair_size' => ['sometimes', 'integer', 'min:1', 'max:5'],
             'pair_reset_enabled' => ['sometimes', 'boolean'],

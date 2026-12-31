@@ -20,6 +20,9 @@ use Random\Randomizer;
 
 class PublicAgentsController extends Controller
 {
+    /** Kidus's rule: a player sees at most the last 5 agents they contacted. */
+    public const MAX_RECENTS = 5;
+
     public function index(Request $request): JsonResponse
     {
         $data = PublicAgentsCache::remember(fn () => $this->buildPayload());
@@ -129,7 +132,7 @@ class PublicAgentsController extends Controller
         $known = array_column($data['directory'] ?? [], 'id');
         $ids = array_values(array_unique(array_intersect(array_map('intval', explode(',', $recent)), $known)));
 
-        return array_slice($ids, 0, max(0, (int) ($data['settings']['recents_count'] ?? 0)));
+        return array_slice($ids, 0, $data['settings']['recents_count']);
     }
 
     /**
@@ -328,7 +331,7 @@ class PublicAgentsController extends Controller
                     ?? 'Hi dear agent, to your Withdrawal ID {withdrawal_id} I want to withdraw — I will share the amount and my withdrawal code shortly.',
                 // No "recent agents" section in pair mode.
                 'recents_enabled' => ! $pairMode && filter_var($settings['recents_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
-                'recents_count' => (int) ($settings['recents_count'] ?? 5),
+                'recents_count' => max(1, min(self::MAX_RECENTS, (int) ($settings['recents_count'] ?? self::MAX_RECENTS))),
                 'pair_mode_enabled' => $pairMode,
                 'pair_size' => $pairSize,
                 'normal_list_limit_enabled' => $normalLimit,

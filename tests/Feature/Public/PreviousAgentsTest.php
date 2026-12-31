@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Admin;
 use App\Models\Agent;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,6 +69,16 @@ test('never more than the page can show, newest first', function () {
         ->toEqualCanonicalizing($ids->take(5)->all());
 });
 
+test('never more than the last 5, even when a higher number is saved', function () {
+    ($this->set)('recents_count', 10);
+    $ids = $this->others->take(12)->pluck('id')->reverse()->values();
+
+    $data = ($this->ask)('&recent='.$ids->implode(','));
+
+    expect($data['settings']['recents_count'])->toBe(5);
+    expect(($this->extra)($data))->toEqualCanonicalizing($ids->take(5)->all());
+});
+
 test('disabled and deleted agents stay hidden and do not use up a place', function () {
     [$disabled, $deleted, $ok] = $this->others->take(3)->all();
     $disabled->update(['status' => Agent::STATUS_DISABLED]);
@@ -93,6 +104,13 @@ test('switched off with the previous agents setting', function () {
     ($this->set)('recents_enabled', false);
 
     expect(($this->extra)(($this->ask)('&recent='.$this->others->first()->id)))->toBe([]);
+});
+
+test('the back office accepts 5 previous agents at most', function () {
+    $this->actingAs(Admin::create(['email' => 'previous@example.test', 'password' => 'not-a-real-one', 'name' => 'Tester']));
+
+    $this->patchJson('/api/admin/settings', ['recents_count' => 6])->assertStatus(422);
+    $this->patchJson('/api/admin/settings', ['recents_count' => 5])->assertOk();
 });
 
 test('pair mode still hides the roster', function () {
