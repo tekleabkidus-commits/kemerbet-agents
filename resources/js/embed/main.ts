@@ -12,7 +12,7 @@ import {
   handleRecentMain,
   handleRecentContact,
   loadingHtml,
-  refreshPairScreens,
+  refreshPicks,
   relocalize,
   detectedPlayerId,
   type FlowDeps,
@@ -149,12 +149,13 @@ function init(): void {
       }
       if (data.settings.pair_mode_enabled) {
         // Pair rule: a detected login links this device to the player ID on
-        // the server (once per device + ID), and an open deposit list is
-        // refreshed so it only ever shows online agents.
+        // the server (once per device + ID).
         const pid = detectedPlayerId(data);
         if (pid) syncLogin(apiBase, pid);
-        refreshPairScreens(flowDeps, true);
       }
+      // An open deposit list chosen by the server is checked again, so it only
+      // ever shows online agents.
+      refreshPicks(flowDeps, true);
     } catch {
       console.warn('[kemerbet-agents] fetch failed, retrying in 30s');
     }
@@ -319,7 +320,7 @@ function init(): void {
     if (lastApiData) {
       renderPage(lastApiData, shadow);
       renderHomeExtras(flowDeps);
-      refreshPairScreens(flowDeps, false);
+      refreshPicks(flowDeps, false);
       relocalize(flowDeps);
     }
   });

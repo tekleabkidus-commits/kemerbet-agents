@@ -49,6 +49,17 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->ip());
         });
 
+        // The random list: opened by the player, then checked twice a minute.
+        RateLimiter::for('public-draw', function (Request $request) {
+            $device = $request->input('device_id');
+            $device = is_string($device) ? substr($device, 0, 64) : '';
+
+            return [
+                Limit::perMinute(30)->by('draw-dev|'.$request->ip().'|'.$device),
+                Limit::perMinute(240)->by('draw-ip|'.$request->ip()),
+            ];
+        });
+
         // Pair endpoints: per device (so players sharing a carrier IP don't
         // block each other) plus a generous per-IP ceiling.
         RateLimiter::for('public-pair', function (Request $request) {

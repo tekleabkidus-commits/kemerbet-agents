@@ -12,6 +12,7 @@ use App\Models\VisitEvent;
 use App\Services\AgentPairingService;
 use App\Services\AgentRankSampler;
 use App\Services\PublicAgentsCache;
+use App\Services\RandomAgentDraw;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -338,6 +339,56 @@ class PublicAgentsController extends Controller
                 'normal_list_limit' => max(1, min(30, (int) ($settings['normal_list_limit'] ?? 10))),
             ],
         ];
+    }
+
+    /**
+     * Limited list: a random draw from every online agent who fits this deposit
+     * or withdrawal. See RandomAgentDraw for the rules. index() still sends its
+     * own short list, for widgets saved on a phone before this existed and as
+     * a fallback when this request fails.
+     */
+    public function draw(Request $request, RandomAgentDraw $draw): JsonResponse
+    {
+        $input = $request->validate([
+            'device_id' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{16,64}$/'],
+            'intent' => ['required', 'string', 'in:deposit,withdrawal'],
+            'amount' => ['nullable', 'numeric', 'min:0', 'max:100000000', 'required_if:intent,withdrawal'],
+            'bank' => ['nullable', 'string', 'max:100'],
+            'seen' => ['sometimes', 'array', 'max:2000'],
+            'seen.*' => ['integer'],
+            'last' => ['sometimes', 'array', 'max:30'],
+            'last.*' => ['integer'],
+            'since' => ['nullable', 'integer'],
+            'keep' => ['sometimes', 'array', 'max:30'],
+            'keep.*' => ['integer'],
+        ]);
+
+        $data = PublicAgentsCache::remember(fn () => $this->buildPayload());
+
+        // Off when the admin shows everyone, and in pair mode.
+        if (! $data['settings']['normal_list_limit_enabled']) {
+            return response()->json(['enabled' => false, 'agents' => [], 'partial' => false]);
+        }
+
+        $ids = fn (string $key) => array_values(array_unique(array_map('intval', $input[$key] ?? [])));
+        $result = $draw->draw(
+            array_values(array_filter($data['agents'], fn (array $a) => $a['status'] === 'live')),
+            $data['settings']['normal_list_limit'],
+            $input['intent'],
+            isset($input['amount']) ? (float) $input['amount'] : null,
+            $input['bank'] ?? null,
+            ['seen' => $ids('seen'), 'last' => $ids('last'), 'since' => (int) ($input['since'] ?? 0)],
+            $ids('keep'),
+            $data['settings']['withdrawal_no_match_behavior'] === 'closest',
+        );
+
+        return response()->json([
+            'enabled' => true,
+            // Players never see agent numbers, ranks or pins.
+            'agents' => array_map(fn (array $a) => Arr::except($a, ['display_number', 'is_pinned']), $result['agents']),
+            'partial' => $result['partial'],
+            'memory' => $result['memory'],
+        ]);
     }
 
     /**

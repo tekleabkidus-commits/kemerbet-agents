@@ -2,6 +2,19 @@
 
 **Last updated:** 2026-12-31
 
+## Random list of agents (2026-12-31, on branch `claude/random-ten`, not live)
+
+Kidus asked for a plain random list for now: only agents who fit are in the draw, everyone who fits has the same chance, 10 are listed in random order, and a player doesn't keep getting the same ones. Scores and limits per agent are not built; Kidus has an idea to discuss first.
+
+- Works when Settings > Agent list > "Show each player only some of the agents" is on. "Agents per player" sets the number (10). With it off, players see every online agent, as before.
+- `POST /api/public/draw` (`RandomAgentDraw`) draws from the shared cached list at every opening. Deposit: online with a deposit bank (the page doesn't ask for a bank). Withdrawal: online, pays to the player's bank, and `withdrawal_max` covers the amount. Before, a withdrawal only searched the player's own short list.
+- **No repeats:** the phone keeps who it was shown (`kemerbet_shown_agents`, deposit and withdrawal apart) and sends it with the next draw. Agents not shown yet come first. A round ends when everyone who fits had a turn, or after 24 hours, and the next list never repeats the last one while enough others fit. Without the 24 hours, agents who are rarely online got up to 1.7 times their even share in a test.
+- The 30-second refresh keeps the cards in place, and fills the place of an agent who went offline at the end of the list.
+- Ranks and pins have no effect on this list. `RandomAgentDraw::PINNED_PLACES = 2` gives pinned agents two places at the top again.
+- `GET /api/public/agents` still sends its own short list (old picking rules), for widgets saved on phones before this and as a fallback when a draw fails. Pair mode, the full list and the history of 5 are unchanged.
+
+**Tests:** `tests/Feature/Public/RandomListTest.php`, `resources/js/embed/__tests__/random-list.test.ts`.
+
 ## Previous agents with a limited list (2026-12-31, on branch `claude/previous-agents`, not live)
 
 With the "limit how many agents a player sees" setting on, a player's previous agent disappeared unless it was one of the agents picked for them (since 2026-10-27).

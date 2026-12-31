@@ -1,3 +1,4 @@
+import { isRandomList } from './draw';
 import { getDepositMessage } from './flow';
 import { I18N, getLang } from './i18n';
 import { renderCard, renderEmpty } from './card';
@@ -51,9 +52,16 @@ export function renderPage(data: PublicAgentsResponse, shadow: ShadowRoot): void
 
   const offlineWrap = shadow.getElementById('offlineWrap');
   // PAIR RULE: the player's own agents are fetched and painted by flow.ts
-  // (renderDepositPair). The full list never reaches the browser, so here we
+  // (renderDepositPicks). The full list never reaches the browser, so here we
   // only show a count-free heading and leave the agent grid alone.
   if (data.settings.pair_mode_enabled) {
+    if (offlineWrap) offlineWrap.style.display = 'none';
+    return;
+  }
+
+  // RANDOM LIST: drawn when the player opens it, painted by flow.ts. The short
+  // list in this data is only a fallback.
+  if (isRandomList(data)) {
     if (offlineWrap) offlineWrap.style.display = 'none';
     return;
   }
