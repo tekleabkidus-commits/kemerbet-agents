@@ -11,9 +11,10 @@ use App\Models\StatusEvent;
 use App\Models\VisitEvent;
 use App\Services\AgentPairingService;
 use App\Services\AgentRankSampler;
+use App\Services\PublicAgentsCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Arr;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -21,9 +22,7 @@ class PublicAgentsController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $data = Cache::remember('public_agents', 60, function () {
-            return $this->buildPayload();
-        });
+        $data = PublicAgentsCache::remember(fn () => $this->buildPayload());
 
         // Pair rule: the full list is never sent. But widgets from BEFORE the
         // pair rule (still saved in some phones' browser cache) only know how
@@ -55,7 +54,12 @@ class PublicAgentsController extends Controller
                 ? $rawId
                 : hash('sha256', $request->ip().'|'.$request->userAgent().'|'.now()->format('Ymd'));
             $sampler = app(AgentRankSampler::class);
-            $pool = collect($normalPool)->filter(fn (Agent $a) => $a->status === Agent::STATUS_ACTIVE
+            // The cache holds only what ranking needs (see rankingRow()), and
+            // the finished cards are already in $data['agents'].
+            $cards = collect($data['agents'])->where('status', 'live')->keyBy('id');
+            $pool = collect($normalPool)
+                ->map(fn (array $row) => (new Agent)->setRawAttributes($row, true))
+                ->filter(fn (Agent $a) => $a->status === Agent::STATUS_ACTIVE
                 && $a->live_until !== null && $a->live_until->isFuture());
             $pinned = $pool->filter(fn (Agent $a) => $a->pinned_at !== null)->values();
             $regular = $pool->filter(fn (Agent $a) => $a->pinned_at === null)->values();
@@ -77,7 +81,7 @@ class PublicAgentsController extends Controller
                         ?: ($a->display_number <=> $b->display_number)))
                     ->values();
             }
-            $orderedLive = $selected->map(fn (Agent $a) => $this->transformAgent($a, 'live'))->all();
+            $orderedLive = $selected->map(fn (Agent $a) => $cards->get($a->id))->all();
             $data['agents'] = $limited
                 ? $orderedLive
                 : array_merge($orderedLive, array_values(array_filter($data['agents'], fn (array $a) => $a['status'] === 'recently_offline')));
@@ -244,7 +248,7 @@ class PublicAgentsController extends Controller
             // override is active, order the full classic list too; otherwise
             // retain the preexisting full-list behavior unchanged.
             'normal_limit_pool' => ! $pairMode && ($normalLimit || $live->contains(fn (Agent $a) => $a->activeRankOverride()))
-                ? $live->all() : null,
+                ? $live->map(fn (Agent $a) => $this->rankingRow($a))->all() : null,
             'pair_pool' => $pairMode
                 ? $live->map(fn (Agent $a) => $this->legacyAgent($a))->values()->all()
                 : null,
@@ -414,6 +418,24 @@ class PublicAgentsController extends Controller
         ]);
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * The few columns ranking needs, as plain values. Never put Agent models in
+     * the cache: each one drags along every payment method as a full model, and
+     * the whole list is read on every player page load.
+     */
+    private function rankingRow(Agent $agent): array
+    {
+        return Arr::only($agent->getAttributes(), [
+            'id',
+            'display_number',
+            'status',
+            'live_until',
+            'pinned_at',
+            'rank_override_level',
+            'rank_override_expires_at',
+        ]);
     }
 
     /**

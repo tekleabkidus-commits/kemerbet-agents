@@ -1,6 +1,15 @@
 # Project State — Kemerbet Agents
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-31
+
+## Smaller cache for the player page (2026-12-31, merged to main)
+
+Since 2026-10-27 the shared `public_agents` cache held every online agent as a full model with all its payment methods, and it was read on every player page load. In December that moved about 31 TB and kept the cache on the 50 GB size.
+
+- `App\Services\PublicAgentsCache` now owns that cache (key `public_agents:v2`, 60 seconds, compressed). It holds plain arrays only. **Never put models in it.** Clear it with `PublicAgentsCache::forget()`.
+- What players receive is unchanged: same agents, order, limits, pins and ranks.
+
+**Tests:** `tests/Feature/Public/NormalListLimitTest.php`.
 
 ## Shorter player pages (2026-12-27, merged to main)
 

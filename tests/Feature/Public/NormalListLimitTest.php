@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\Agent;
+use App\Models\PaymentMethod;
 use App\Models\Setting;
 use App\Services\AgentRankSampler;
+use App\Services\PublicAgentsCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 
@@ -131,4 +133,60 @@ test('rank has an effect on uncapped normal listings when shuffle is off', funct
     expect($res->json('agents'))->toHaveCount(4);
     expect($res->json('agents.0.display_number'))->toBe(4);
     expect($res->json('settings.server_ranked_agents'))->toBeTrue();
+});
+
+test('the shared cache holds small plain data, never agent models', function () {
+    limitAgents(150);
+    $methods = collect(range(1, 10))->map(fn (int $i) => PaymentMethod::create([
+        'slug' => 'cache-bank-'.$i, 'display_name' => 'Cache Bank '.$i, 'display_order' => $i, 'is_active' => true,
+    ])->id)->all();
+    Agent::all()->each(function (Agent $a) use ($methods) {
+        $a->update(['accepts_withdrawals' => true, 'withdrawal_max' => 5000, 'withdrawal_id' => 'W'.$a->id]);
+        $a->paymentMethods()->attach($methods);
+        $a->withdrawalMethods()->attach($methods);
+    });
+    Cache::flush();
+
+    $this->getJson('/api/public/agents?viewer_id=viewer-gggggggggggggggg')->assertOk();
+
+    $cached = Cache::get(PublicAgentsCache::KEY);
+    expect($cached)->toBeString();
+    expect(strlen($cached))->toBeLessThan(100_000);
+    expect(gzuncompress($cached))->not->toContain('App\\Models')->not->toContain('O:');
+});
+
+test('a cached response is the same as a freshly built one', function () {
+    $this->freezeTime();
+    limitAgents(30);
+    $method = PaymentMethod::create(['slug' => 'same-bank', 'display_name' => 'Same Bank', 'display_order' => 1, 'is_active' => true]);
+    Agent::all()->each(fn (Agent $a) => $a->paymentMethods()->attach($method->id));
+    Agent::where('display_number', 3)->update(['pinned_at' => now()->subHour()]);
+    Agent::where('display_number', 4)->update([
+        'rank_override_level' => 10, 'rank_override_expires_at' => now()->addHours(2),
+    ]);
+
+    foreach ([true, false] as $limited) {
+        Setting::where('key', 'normal_list_limit_enabled')->update(['value' => json_encode($limited)]);
+        Cache::flush();
+        $url = '/api/public/agents?viewer_id=viewer-hhhhhhhhhhhhhhhh';
+        $fresh = $this->getJson($url)->assertOk()->json();
+        expect($this->getJson($url)->assertOk()->json())->toBe($fresh);
+        expect($fresh['agents'][0]['payment_methods'])->toBe([['slug' => 'same-bank', 'display_name' => 'Same Bank']]);
+    }
+});
+
+test('an agent whose time runs out leaves the list before the cache expires', function () {
+    limitAgents(12);
+    Agent::where('display_number', '<=', 5)->update(['live_until' => now()->addSeconds(20)]);
+    $url = '/api/public/agents?viewer_id=viewer-iiiiiiiiiiiiiiii';
+    $this->getJson($url)->assertOk()->assertJsonPath('live_count', 10);
+    $this->travel(30)->seconds();
+    $this->getJson($url)->assertOk()->assertJsonPath('live_count', 7);
+});
+
+test('an unreadable cached value is rebuilt instead of failing the page', function () {
+    limitAgents(3);
+    Cache::put(PublicAgentsCache::KEY, 'not a valid value', 60);
+    $this->getJson('/api/public/agents?viewer_id=viewer-jjjjjjjjjjjjjjjj')
+        ->assertOk()->assertJsonCount(3, 'agents');
 });

@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Agent;
 use App\Models\StatusEvent;
+use App\Services\PublicAgentsCache;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Cache;
 
 class AgentRankController extends Controller
 {
@@ -47,7 +47,7 @@ class AgentRankController extends Controller
             return $locked->fresh();
         });
 
-        Cache::forget('public_agents');
+        PublicAgentsCache::forget();
 
         return response()->json(['data' => $this->fields($agent)]);
     }
@@ -77,7 +77,7 @@ class AgentRankController extends Controller
             return $locked->fresh();
         });
 
-        Cache::forget('public_agents');
+        PublicAgentsCache::forget();
 
         return response()->json(['data' => $this->fields($agent)]);
     }

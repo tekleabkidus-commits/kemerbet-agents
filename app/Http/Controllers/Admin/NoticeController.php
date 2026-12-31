@@ -9,10 +9,10 @@ use App\Models\Agent;
 use App\Models\Notice;
 use App\Models\NotificationLog;
 use App\Services\NotificationDispatcher;
+use App\Services\PublicAgentsCache;
 use App\Support\NoticeHtml;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -117,7 +117,7 @@ class NoticeController extends Controller
 
     private function forgetPublicCache(): void
     {
-        Cache::forget('public_agents');
+        PublicAgentsCache::forget();
     }
 
     /**
