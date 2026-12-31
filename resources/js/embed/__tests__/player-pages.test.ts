@@ -427,3 +427,28 @@ describe('background refresh', () => {
     }
   });
 });
+
+describe('previous agents', () => {
+  const listUrl = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((u) => u.includes('/api/public/agents?')).at(-1);
+
+  it('sends no ids for a player without previous agents', async () => {
+    await open(response());
+    expect(listUrl()).not.toContain('recent=');
+  });
+
+  it('sends the remembered ids, newest first, and shows the agent although it is not in the list', async () => {
+    localStorage.setItem('kemerbet_recent_agents', JSON.stringify([
+      { agent_id: 7, intent: 'deposit', ts: 100 },
+      { agent_id: 42, intent: 'deposit', ts: 200 },
+      { agent_id: '9&x=1', intent: 'deposit', ts: 300 },
+    ]));
+    const d = response();
+    d.directory.push({ id: 42, display_number: 9, telegram_username: 'my_agent', online: false, accepts_withdrawals: false, withdrawal_max: null, has_withdrawal_id: false });
+    await open(d);
+
+    expect(new URL(listUrl()!).searchParams.get('recent')).toBe('42,7');
+    expect($('#recentsWrap').style.display).toBe('');
+    tap('[data-recent-contact][data-agent-id="42"]');
+    expect(vi.mocked(window.open).mock.calls[0][0]).toBe('https://telegram.me/my_agent');
+  });
+});

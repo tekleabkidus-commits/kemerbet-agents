@@ -1,7 +1,9 @@
 import type { AgentDirectoryEntry } from './types';
 
 // Per-player list of recently contacted agents, kept in localStorage on the
-// player's own device. Never sent to the server; nobody else sees it.
+// player's own device. Only the agent ids are sent with the list request, so
+// the server can include those agents when the list is limited; it doesn't
+// store them.
 
 const RECENTS_KEY = 'kemerbet_recent_agents';
 const MAX_STORED = 20; // store more than we show, so count changes don't lose data
@@ -52,6 +54,15 @@ export function recordRecent(
   const list = read().filter((e) => e.agent_id !== agentId);
   list.unshift({ agent_id: agentId, intent, ts: Date.now() });
   write(list);
+}
+
+/** Ids of the agents this player contacted, newest first. */
+export function recentAgentIds(): number[] {
+  return read()
+    .sort((a, b) => b.ts - a.ts)
+    .map((e) => e.agent_id)
+    .filter((id) => Number.isInteger(id) && id > 0)
+    .slice(0, MAX_STORED);
 }
 
 /**

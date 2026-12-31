@@ -1,7 +1,7 @@
 import { STYLES } from './styles';
 import { I18N, getLang, setLang } from './i18n';
 import { renderPage } from './render';
-import { recordRecent } from './recents';
+import { recentAgentIds, recordRecent } from './recents';
 import { buildTelegramUrl } from './withdrawal';
 import {
   showScreen,
@@ -131,7 +131,10 @@ function init(): void {
   // --- Fetch + render ---
   async function fetchAndRender(): Promise<void> {
     try {
-      const res = await fetch(`${apiBase}/api/public/agents?viewer_id=${encodeURIComponent(getDeviceId())}`);
+      const recent = recentAgentIds().join(',');
+      const res = await fetch(
+        `${apiBase}/api/public/agents?viewer_id=${encodeURIComponent(getDeviceId())}${recent ? `&recent=${recent}` : ''}`,
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: PublicAgentsResponse = await res.json();
       lastApiData = data;

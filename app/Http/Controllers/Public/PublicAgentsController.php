@@ -93,8 +93,12 @@ class PublicAgentsController extends Controller
             $data['agents_available'] = $selected->isNotEmpty();
             if ($limited) {
                 // Do not expose every other agent through the directory when
-                // the listing is deliberately limited.
-                $ids = $selected->pluck('id')->all();
+                // the listing is deliberately limited: only this player's list
+                // and the agents their own phone remembers contacting.
+                $ids = array_merge(
+                    $selected->pluck('id')->all(),
+                    $this->previousAgentIds($request, $data),
+                );
                 $data['directory'] = collect($data['directory'] ?? [])
                     ->filter(fn (array $row) => in_array($row['id'], $ids, true))
                     ->values()->all();
@@ -102,6 +106,30 @@ class PublicAgentsController extends Controller
         }
 
         return response()->json($data);
+    }
+
+    /**
+     * The player's own previous agents, as remembered by their phone and sent
+     * as ?recent=12,7 (newest first). Never more than the page can show, so
+     * this can't be used to read the whole roster in one go.
+     *
+     * @return list<int>
+     */
+    private function previousAgentIds(Request $request, array $data): array
+    {
+        $recent = $request->query('recent', '');
+
+        if (! ($data['settings']['recents_enabled'] ?? false)
+            || ! is_string($recent)
+            || ! preg_match('/^\d{1,9}(,\d{1,9}){0,19}$/', $recent)) {
+            return [];
+        }
+
+        // Skip agents that no longer exist before counting, like the page does.
+        $known = array_column($data['directory'] ?? [], 'id');
+        $ids = array_values(array_unique(array_intersect(array_map('intval', explode(',', $recent)), $known)));
+
+        return array_slice($ids, 0, max(0, (int) ($data['settings']['recents_count'] ?? 0)));
     }
 
     /**
